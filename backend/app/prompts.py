@@ -77,7 +77,9 @@ Cuando mapees columnas, usa siempre estos nombres destino estándar si el signif
 
 - ordenes_produccion: numero_orden_fabricacion, referencia_articulo, fecha_orden_fabricacion, cantidad_fabricada, tasa_scrap, estado_orden_fabricacion, tiempo_ciclo, turno, maquina_id, coste, kg_materia_prima, observaciones
 - inventario: codigo_articulo, descripcion, stock_actual, stock_unidad, estado_stock, stock_minimo, stock_maximo, precio_coste, precio_coste_unidad, proveedor_principal, ubicacion, ultima_entrada, ultima_salida
-- mantenimiento: id_averia, maquina_afectada, fecha_averia, tipo_mantenimiento, resuelta, tiempo_parada_horas, coste_reparacion, prioridad, descripcion_averia, tecnico_responsable
+- mantenimiento: id_averia, maquina_afectada, fecha_averia, hora_inicio, hora_fin, tipo_mantenimiento, resuelta, tiempo_parada_horas, coste_reparacion, prioridad, descripcion_averia, tecnico_responsable
+  - hora_inicio: hora de inicio de la intervención, formato HH:MM — opcional
+  - hora_fin: hora de finalización de la intervención, formato HH:MM — opcional
 - calidad: id_inspeccion, referencia_articulo, fecha_inspeccion, resultado_inspeccion, cantidad_inspeccionada, cantidad_rechazada, tipo_defecto, linea_produccion, nombre_inspector, accion_correctiva, tiempo_inspeccion_horas, turno
 
 Solo usa estos nombres cuando el significado de la columna origen coincida claramente. Si una columna no encaja en ninguno de estos nombres estándar, usa un nombre snake_case descriptivo propio.

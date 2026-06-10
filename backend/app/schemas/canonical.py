@@ -60,6 +60,8 @@ CANONICAL_SCHEMAS = {
             "resuelta": "string",
         },
         "optional": {
+            "hora_inicio": "string",
+            "hora_fin": "string",
             "tiempo_parada_horas": "float",
             "coste_reparacion": "float",
             "prioridad": "string",
