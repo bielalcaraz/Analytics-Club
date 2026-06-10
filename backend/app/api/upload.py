@@ -12,7 +12,12 @@ from app.services.excel_reader import (
     MAX_SIZE_BYTES,
 )
 from app.services.claude_mapper import map_columns_with_claude
-from app.services.transformer import apply_mapping_with_warnings, dataframe_to_json, _PERSON_COLS
+from app.services.transformer import (
+    apply_mapping_with_warnings,
+    dataframe_to_json,
+    _PERSON_COLS,
+    _ESTADO_STOCK_FALLBACK,
+)
 from app.services.text_normalizer import detect_person_groups
 from app.services.schema_validator import validate_and_standardize, SchemaValidationError
 
@@ -96,6 +101,45 @@ async def confirm_mapping(body: ConfirmRequest):
         except SchemaValidationError as e:
             raise HTTPException(status_code=422, detail=str(e))
         advertencias.extend(schema_warnings)
+
+        # Avisar de valores de origen no reconocidos en columnas categóricas
+        # (ej: turno = "Juan" -> queda null en vez de inventar un turno)
+        partes_no_reconocidos = []
+        total_no_reconocidos = 0
+        for col in body.mapping.columnas:
+            if not col.valores or col.tipo == "boolean":
+                continue
+            if col.origen not in df.columns:
+                continue
+
+            mapping_dict = dict(col.valores)
+            if col.destino == "estado_stock":
+                merged = dict(_ESTADO_STOCK_FALLBACK)
+                merged.update({k: v for k, v in col.valores.items() if v is not None})
+                mapping_dict = merged
+
+            def _reconocido(v, m=mapping_dict):
+                return m.get(v.lower()) is not None or m.get(v) is not None
+
+            raw_vals = df[col.origen].astype(str).str.strip()
+            no_vacios = raw_vals[~raw_vals.isin(["", "nan", "None"])]
+            sin_reconocer = ~no_vacios.apply(_reconocido)
+
+            n = int(sin_reconocer.sum())
+            if n > 0:
+                muestra = list(dict.fromkeys(no_vacios[sin_reconocer].tolist()))[:3]
+                muestra_str = ", ".join(f"'{v}'" for v in muestra)
+                fila_word = "fila" if n == 1 else "filas"
+                partes_no_reconocidos.append(
+                    f"{col.destino} ({n} {fila_word} con valor no reconocido: {muestra_str})"
+                )
+                total_no_reconocidos += n
+
+        if partes_no_reconocidos:
+            advertencias.append(
+                f"{total_no_reconocidos} fila(s) tienen valores no reconocidos en "
+                f"columnas canónicas: " + ", ".join(partes_no_reconocidos)
+            )
 
         # Detectar grupos de nombres de personas para revisión manual
         grupos_personas = []

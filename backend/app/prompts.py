@@ -20,6 +20,8 @@ REGLAS ESTRICTAS:
 9. Para columnas de estado, turno u otros campos categóricos con valores inconsistentes, usa el campo "valores" para normalizar cada valor detectado en la muestra. Los valores no incluidos en el dict quedarán null — úsalo como lista blanca completa.
 10. Para columnas que mezclan valor numérico con unidad y necesitas CONSERVAR AMBOS (ej: "3,45€/kg", "12,50€", "850 u" cuando la unidad importa), usa "extraer_unidad": true. Esto genera DOS columnas: la original con el número limpio (float) y una nueva con sufijo _unidad con la unidad extraída (string). NO uses extraer_unidad junto con limpieza ni valores.
 
+IMPORTANTE para kg_materia_prima (ordenes_produccion): la unidad (kg) no aporta información — todas las filas son kg. Si el valor de origen incluye texto de unidad (ej: "415 kg", "1.200 kg", "300 Kg"), usa siempre tipo: "float" y limpieza: "quitar_unidad" para que quede solo el número. NO dejes limpieza: null ni uses extraer_unidad para esta columna.
+
 NORMALIZACIÓN DE VALORES (campo "valores"):
 Usa "valores" cuando los datos tengan variantes del mismo concepto escritas de formas distintas.
 
