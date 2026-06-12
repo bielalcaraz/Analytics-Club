@@ -1,16 +1,16 @@
 id_inspeccion,referencia_articulo,fecha_inspeccion,resultado_inspeccion,cantidad_inspeccionada,cantidad_rechazada,tipo_defecto,linea_produccion,nombre_inspector,accion_correctiva,tiempo_inspeccion_horas,turno,tasa_rechazo_pct
 CTRL-501,PN-9900-C,2025-03-03,aprobado,180,0,sin_defecto,L1,Laia F.,,1.2,turno_manana,0.0
-CTRL-502,PN-9900-C,2025-03-04,rechazado,220,8,porosidad,L2,Xavi R.,RETRABAJO,0.8,turno_tarde,3.64
+CTRL-502,PN-9900-C,2025-03-04,rechazado,220,8,porosidad,L2,Xavi R.,retrabajo,0.8,turno_tarde,3.64
 CTRL-503,CIL-5500-D,2025-03-05,aprobado,310,0,sin_defecto,L2,Laia F.,,1.5,turno_manana,0.0
-CTRL-504,PN-9900-C,2025-03-06,rechazado,95,12,dimension,L1,Xavi R.,Desguace,1.1,turno_noche,12.63
+CTRL-504,PN-9900-C,2025-03-06,rechazado,95,12,dimension,L1,Xavi R.,desguace,1.1,turno_noche,12.63
 CTRL-505,CIL-5500-D,2025-07-03,aprobado,400,0,sin_defecto,L3,Marc B.,,2.1,turno_tarde,0.0
 CTRL-506,PN-9900-C,2025-03-08,aprobado,175,0,sin_defecto,L2,Laia F.,,0.9,turno_manana,0.0
 CTRL-507,CIL-5500-D,2025-03-09,rechazado,290,22,rugosidad,L2,Xavi R.,desguace,1.7,turno_tarde,7.59
 CTRL-508,PN-6611-A,2025-03-10,aprobado,140,0,sin_defecto,L1,MARC B.,,0.6,turno_noche,0.0
-CTRL-509,PN-6611-A,2025-03-11,rechazado,260,4,porosidad,L3,L. Ferrer,Retrabajo,1.3,turno_manana,1.54
+CTRL-509,PN-6611-A,2025-03-11,rechazado,260,4,porosidad,L3,L. Ferrer,retrabajo,1.3,turno_manana,1.54
 CTRL-510,CIL-5500-D,2025-03-12,aprobado,380,0,sin_defecto,L2,Xavi R.,,1.8,turno_tarde,0.0
-CTRL-511,PN-9900-C,2025-03-13,rechazado,210,18,,L1,Marc B.,SCRAP,2.2,turno_manana,8.57
+CTRL-511,PN-9900-C,2025-03-13,rechazado,210,18,grieta,L1,Marc B.,desguace,2.2,turno_manana,8.57
 CTRL-512,PN-6611-A,2025-03-14,aprobado,155,0,sin_defecto,L2,Laia F.,,0.7,turno_noche,0.0
 CTRL-513,CIL-5500-D,2025-03-15,aprobado,330,0,sin_defecto,,Xavi R.,,1.4,,0.0
-CTRL-514,PN-9900-C,2025-03-16,rechazado,190,7,,L3,Marc B.,pendiente revision,,turno_tarde,3.68
+CTRL-514,PN-9900-C,2025-03-16,rechazado,190,7,grieta,L3,Marc B.,pendiente_revision,,turno_tarde,3.68
 CTRL-515,PN-6611-A,2025-03-17,aprobado,270,0,sin_defecto,L1,Laia F.,,1.0,turno_manana,0.0

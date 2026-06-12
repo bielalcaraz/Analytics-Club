@@ -60,6 +60,13 @@ Para resultado_inspeccion usa siempre: aprobado | rechazado | pendiente.
 - rechazado → para: NOK, nok, FAIL, Rechazado
 - pendiente → para: pendiente, PENDIENTE
 
+Para accion_correctiva usa siempre: desguace | retrabajo | liberado | pendiente_revision.
+- desguace → para: SCRAP, scrap, Desguace, DESGUACE, desguace
+- retrabajo → para: RETRABAJO, Retrabajo, retrabajo, rework, REWORK
+- liberado → para: liberado, LIBERADO, Liberado, OK, ok
+- pendiente_revision → para: pendiente revision, pendiente_revision, PENDIENTE REVISION, A revisar, a revisar
+Valores vacíos o nulos se mantienen como null — no fuerces ningún valor para celdas vacías.
+
 Para linea_produccion normaliza a formato L1, L2, L3 (sin guión):
 - L-1, Linea1, LINEA_1 → L1
 - L-2, Linea2, LINEA_2 → L2
