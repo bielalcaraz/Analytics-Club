@@ -74,7 +74,19 @@ def extract_value_and_unit(val) -> dict:
     return {"valor": valor, "unidad": unit or None}
 
 
-def apply_mapping(df: pd.DataFrame, mapping: MappingResult) -> pd.DataFrame:
+# Columnas de texto libre — se ignoran al comparar "mismas demás columnas"
+# para detectar duplicados (dos filas pueden ser el mismo registro aunque
+# una tenga una observación distinta, ej. "DUPLICADO")
+_FREE_TEXT_DEDUP = re.compile(r"observ|nota|comentar|descripci|remark", re.IGNORECASE)
+
+# Columnas identificadoras por esquema — usadas para detectar duplicados
+ID_COLUMNS = [
+    "numero_orden_fabricacion", "id_averia",
+    "id_inspeccion", "codigo_articulo"
+]
+
+
+def apply_mapping(df: pd.DataFrame, mapping: MappingResult) -> tuple[pd.DataFrame, list[str]]:
     result = df.copy()
 
     for col in mapping.columnas:
@@ -135,7 +147,31 @@ def apply_mapping(df: pd.DataFrame, mapping: MappingResult) -> pd.DataFrame:
 
     result = _drop_garbage_rows(result)
 
-    return result
+    # Eliminar duplicados: mismo ID y mismos valores en el resto de columnas
+    # (ignorando texto libre como observaciones, que puede diferir entre copias)
+    id_col = next((c for c in ID_COLUMNS if c in result.columns), None)
+
+    filas_antes = len(result)
+    if id_col:
+        subset_cols = [c for c in result.columns if not _FREE_TEXT_DEDUP.search(c)]
+        result = result.drop_duplicates(subset=subset_cols, keep="first")
+        ids_repetidos = result[id_col][result[id_col].duplicated()].unique().tolist()
+    else:
+        result = result.drop_duplicates(keep="first")
+        ids_repetidos = []
+    result = result.reset_index(drop=True)
+
+    duplicados_eliminados = filas_antes - len(result)
+
+    advertencias_dedup: list[str] = []
+    if duplicados_eliminados > 0:
+        advertencias_dedup.append(f"Se eliminaron {duplicados_eliminados} filas duplicadas")
+    if ids_repetidos:
+        advertencias_dedup.append(
+            f"IDs repetidos con datos distintos: {', '.join(str(i) for i in ids_repetidos)} — revisar"
+        )
+
+    return result, advertencias_dedup
 
 
 def apply_mapping_with_warnings(
@@ -143,26 +179,15 @@ def apply_mapping_with_warnings(
 ) -> tuple[pd.DataFrame, list[str], dict, dict]:
     """
     Pipeline completo:
-    1. apply_mapping  — rename, tipos, limpieza, valores dict
+    1. apply_mapping  — rename, tipos, limpieza, valores dict, dedup
     2. _normalize_text_columns  — segunda llamada a Claude para texto libre
-    3. Detección de duplicados exactos
-    4. Detección de referencias similares (Levenshtein)
+    3. Detección de referencias similares (Levenshtein)
     Devuelve (df, advertencias, normalizaciones, posibles_duplicados).
     """
-    result = apply_mapping(df, mapping)
+    result, warnings = apply_mapping(df, mapping)
 
     # Segunda llamada a Claude: normalizar texto libre
     result, normalizaciones = _normalize_text_columns(result, mapping)
-
-    # Detectar duplicados exactos
-    warnings: list[str] = []
-    n_before = len(result)
-    result = result.drop_duplicates(keep="first").reset_index(drop=True)
-    n_removed = n_before - len(result)
-    if n_removed > 0:
-        warnings.append(
-            f"Se encontraron {n_removed} fila(s) duplicada(s) y fueron eliminadas"
-        )
 
     # Detectar referencias similares (posibles alias del mismo artículo)
     posibles_duplicados = _detect_similar_refs(result, mapping)

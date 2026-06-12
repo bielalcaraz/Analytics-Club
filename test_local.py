@@ -55,7 +55,7 @@ def separador(titulo):
 
 # ── IMPORTAR SERVICIOS DEL PIPELINE ────────────────────────────────
 try:
-    from app.services.excel_reader import read_excel_safe, extract_sample
+    from app.services.excel_reader import read_excel_safe, extract_sample, clean_structural_rows
     from app.services.claude_mapper import map_columns_with_claude
     from app.services.transformer import apply_mapping, dataframe_to_json
     from app.services.enricher import enrich
@@ -80,6 +80,7 @@ def procesar_hoja(nombre_hoja, schema_esperado):
     # 1. Leer hoja
     try:
         df_raw = pd.read_excel(EXCEL_PATH, sheet_name=nombre_hoja, engine="openpyxl")
+        df_raw = clean_structural_rows(df_raw)
         print(f"  {OK} Leída — {len(df_raw)} filas, {len(df_raw.columns)} columnas")
     except Exception as e:
         print(f"  {FAIL} Error leyendo hoja: {e}")
@@ -102,8 +103,10 @@ def procesar_hoja(nombre_hoja, schema_esperado):
 
     # 4. Transformar
     try:
-        df_norm = apply_mapping(df_raw, mapping)
+        df_norm, advertencias_dedup = apply_mapping(df_raw, mapping)
         print(f"  {OK} Transformación aplicada — {len(df_norm)} filas")
+        for adv in advertencias_dedup:
+            warn(adv)
     except Exception as e:
         print(f"  {FAIL} Error en transformer: {e}")
         return None
@@ -148,6 +151,8 @@ def validar_comunes(df, schema):
 
     # Sin símbolo € en columnas numéricas
     for col in df.select_dtypes(include="object").columns:
+        if col.endswith("_unidad"):
+            continue  # las columnas de unidad SÍ llevan símbolo (€/kg, €/m)
         if any(x in col for x in ["coste", "precio", "importe"]):
             con_euro = df[col].dropna().astype(str).str.contains("€")
             check(f"Sin símbolo € en {col}", not con_euro.any())
@@ -308,7 +313,10 @@ def validar_calidad(df):
               invalidos.unique().tolist() if len(invalidos) > 0 else None)
 
     if "turno" in df.columns:
-        validos = {"turno_a","turno_b","turno_c"}
+        validos = {
+            "turno_a", "turno_b", "turno_c",
+            "turno_manana", "turno_tarde", "turno_noche"
+        }
         invalidos = df["turno"].dropna()
         invalidos = invalidos[~invalidos.isin(validos)]
         check("turnos válidos", len(invalidos) == 0,

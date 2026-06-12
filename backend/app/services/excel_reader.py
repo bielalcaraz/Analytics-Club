@@ -7,17 +7,33 @@ ALLOWED_EXTENSIONS = {".xlsx", ".xls"}
 MAX_SIZE_BYTES = 20 * 1024 * 1024  # 20 MB
 TEMP_DIR = Path("/tmp/dataplant")
 
-_STRUCTURAL_START = re.compile(
-    r"^\s*(-{3,}|total|subtotal|parcial|elaborado|nota:|>>>)",
+PALABRAS_ESTRUCTURALES = [
+    "---", "subtotal", "total", "nota:", ">>>",
+    "elaborado", "revisado", "aprobado por",
+    "fecha de emision", "fecha de emisión", "version",
+    "versión", "firma", "departamento",
+]
+
+_STRUCTURAL_RE = re.compile(
+    "|".join(re.escape(p) for p in PALABRAS_ESTRUCTURALES),
     re.IGNORECASE,
 )
+
+
+def _first_non_null_cell(row: pd.Series) -> str:
+    for val in row:
+        if pd.notna(val):
+            return str(val).strip()
+    return ""
 
 
 def clean_structural_rows(df: pd.DataFrame) -> pd.DataFrame:
     """
     Elimina filas que no son datos:
     - Más del 70 % de columnas vacías/NaN
-    - Primera columna con texto estructural (subtotales, pies de página, separadores)
+    - Primera celda no nula con texto estructural (subtotales, pies de
+      página, firmas, separadores) — busca "contiene", no "empieza con",
+      y en cualquier columna, no solo la primera
     """
     if df.empty or len(df.columns) == 0:
         return df
@@ -25,8 +41,8 @@ def clean_structural_rows(df: pd.DataFrame) -> pd.DataFrame:
     empty_ratio = df.isnull().sum(axis=1) / len(df.columns)
     not_mostly_empty = empty_ratio <= 0.70
 
-    first_col = df.iloc[:, 0].astype(str).str.strip()
-    not_structural = ~first_col.str.match(_STRUCTURAL_START, na=False)
+    first_cells = df.apply(_first_non_null_cell, axis=1)
+    not_structural = ~first_cells.str.contains(_STRUCTURAL_RE, na=False)
 
     return df[not_mostly_empty & not_structural].reset_index(drop=True)
 
