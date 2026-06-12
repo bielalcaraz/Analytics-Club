@@ -20,6 +20,7 @@ from app.services.transformer import (
 )
 from app.services.text_normalizer import detect_person_groups
 from app.services.schema_validator import validate_and_standardize, SchemaValidationError
+from app.services.enricher import enrich
 
 router = APIRouter()
 
@@ -102,6 +103,21 @@ async def confirm_mapping(body: ConfirmRequest):
             raise HTTPException(status_code=422, detail=str(e))
         advertencias.extend(schema_warnings)
 
+        # Enriquecimiento: calcula columnas derivadas (KPIs base) y rellena
+        # huecos cuando se puede inferir el valor de forma fiable
+        df_antes_enrich = df_normalizado.copy()
+        df_normalizado = enrich(df_normalizado, body.mapping.schema_detectado)
+
+        columnas_calculadas = []
+        for col in df_normalizado.columns:
+            if col not in df_antes_enrich.columns:
+                if df_normalizado[col].notna().any():
+                    columnas_calculadas.append(col)
+            else:
+                rellenado = df_antes_enrich[col].isna() & df_normalizado[col].notna()
+                if rellenado.any():
+                    columnas_calculadas.append(col)
+
         # Avisar de valores de origen no reconocidos en columnas categóricas
         # (ej: turno = "Juan" -> queda null en vez de inventar un turno)
         partes_no_reconocidos = []
@@ -171,6 +187,7 @@ async def confirm_mapping(body: ConfirmRequest):
             "normalizaciones": normalizaciones,
             "posibles_duplicados": posibles_duplicados,
             "grupos_personas": grupos_personas,
+            "columnas_calculadas": columnas_calculadas,
         }
 
     finally:

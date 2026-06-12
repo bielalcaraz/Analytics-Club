@@ -1,0 +1,11 @@
+id_averia,maquina_afectada,fecha_averia,tipo_mantenimiento,resuelta,hora_inicio,hora_fin,tiempo_parada_horas,coste_reparacion,prioridad,descripcion_averia,tecnico_responsable
+AV-101,Torno CNC-03,2025-01-03,correctivo,si,07:30,10:45,3.25,520.0,alta,Fallo cabezal,Jordi M.
+AV-102,Fresadora F-03,2025-01-05,correctivo,si,13:00,14:30,1.5,95.0,media,Rotura herramienta,Rosa P.
+AV-103,Torno CNC-03,2025-01-10,preventivo,si,06:00,08:00,2.0,0.0,baja,Revision 1000h,Jordi M.
+AV-104,Sold. TIG-01,2025-01-12,correctivo,si,09:00,12:30,3.5,750.0,alta,Fallo generador,Marc G.
+AV-105,Taladradora T-2,2025-01-15,correctivo,si,15:00,15:25,0.42,18.0,baja,Cambio broca,Rosa P.
+AV-106,Fresadora F-03,2025-01-18,predictivo,si,07:00,11:00,4.0,380.0,alta,Vibracion detectada,Jordi M.
+AV-107,Torno CNC-04,2025-01-20,correctivo,no,10:00,,,,alta,Averia electronica,Rosa P.
+AV-108,Compresor C-02,2025-01-22,preventivo,si,23:00,01:30,2.5,110.0,baja,Cambio aceite nocturno,Marc G.
+AV-109,Sold. TIG-01,2025-01-25,correctivo,si,14:00,14:45,0.75,45.0,media,Cambio electrodo,Jordi M.
+AV-110,Torno CNC-03,2025-01-28,correctivo,si,08:00,09:15,1.25,0.0,baja,Ajuste portaherramientas,Rosa P.
