@@ -1,18 +1,18 @@
 numero_orden_fabricacion,referencia_articulo,fecha_orden_fabricacion,cantidad_fabricada,tasa_scrap,estado_orden_fabricacion,tiempo_ciclo,turno,maquina_id,coste,kg_materia_prima,observaciones,unidades_rechazadas,coste_unitario
-OF-3001,VLV-DN50,2025-03-03,900.0,0.021,completada,4.1,turno_a,TRN-04,152.0,248.0,,19.0,0.1689
-OF-3002,"BRD-3/4""",2025-03-04,1100.0,0.012,completada,2.9,turno_b,TRN-07,91.0,183.0,revisar tolerancias,13.0,0.0827
-OF-3003,COD-90-INX,2025-03-05,480.0,0.039,completada,6.2,turno_a,FRSD-01,208.0,310.0,,19.0,0.4333
-OF-3004,TAP-CIEG-2,2025-06-03,310.0,0.006,bloqueada,1.8,turno_c,TRN-04,46.0,99.0,falta material,2.0,0.1484
-OF-3005,VLV-DN25,2025-03-07,870.0,0.022,en_curso,3.6,turno_a,TRN-07,177.0,262.0,,19.0,0.2034
+OF-3001,VLV-DN50,2025-03-03,900,0.021,completada,4.1,turno_a,TRN-04,152.0,248.0,,19.0,0.1689
+OF-3002,"BRD-3/4""",2025-03-04,1100,0.012,completada,2.9,turno_b,TRN-07,91.0,183.0,revisar tolerancias,13.0,0.0827
+OF-3003,COD-90-INX,2025-03-05,480,0.039,completada,6.2,turno_a,FRSD-01,208.0,310.0,,19.0,0.4333
+OF-3004,TAP-CIEG-2,2025-06-03,310,0.006,bloqueada,1.8,turno_c,TRN-04,46.0,99.0,falta material,2.0,0.1484
+OF-3005,VLV-DN25,2025-03-07,870,0.022,en_curso,3.6,turno_a,TRN-07,177.0,262.0,,19.0,0.2034
 OF-3006,"BRD-1""",2025-03-08,,,,,,SOLD-02,,,pendiente,,
-OF-3007,RED-50/25,2025-03-09,630.0,0.035,completada,4.9,turno_b,TRN-04,193.0,291.0,,22.0,0.3063
-OF-3008,UNION-SCR,2025-03-10,1080.0,0.015,completada,5.1,turno_c,FRSD-03,79.0,418.0,,16.0,0.0731
-OF-3009,VLV-DN80,2025-03-11,210.0,0.04,completada,8.2,turno_a,TRN-07,318.0,187.0,cliente urgente,8.0,1.5143
-OF-3010,COD-45-INX,2025-03-12,740.0,0.018,completada,3.9,,TRN-04,154.0,274.0,operario sustituto,13.0,0.2081
-OF-3011,VLV-DN50,2025-03-13,810.0,0.023,completada,4.2,turno_a,FRSD-01,151.0,246.0,,19.0,0.1864
-OF-3012,"BRD-3/4""",2025-03-14,1150.0,0.01,completada,2.8,turno_c,TRN-07,90.0,180.0,,12.0,0.0783
-OF-3013,COD-90-INX,2025-03-15,490.0,0.037,completada,6.0,turno_b,SOLD-02,207.0,315.0,,18.0,0.4224
-OF-3014,TAP-CIEG-2,2025-03-16,295.0,0.0069999999999999,completada,2.1,turno_a,TRN-04,47.0,97.0,,2.0,0.1593
-OF-3015,VLV-DN25,2025-03-17,880.0,0.02,en_curso,3.5,turno_b,FRSD-03,176.0,263.0,,18.0,0.2
-45756,RED-50/25,,660.0,0.017,completada,4.8,turno_c,TRN-07,191.0,289.0,,11.0,0.2894
-OF-3016,VLV-DN50,2025-03-18,-50.0,0.021,completada,4.0,turno_a,TRN-04,150.0,248.0,,-1.0,
+OF-3007,RED-50/25,2025-03-09,630,0.035,completada,4.9,turno_b,TRN-04,193.0,291.0,,22.0,0.3063
+OF-3008,UNION-SCR,2025-03-10,1080,0.015,completada,5.1,turno_c,FRSD-03,79.0,418.0,,16.0,0.0731
+OF-3009,VLV-DN80,2025-03-11,210,0.04,completada,8.2,turno_a,TRN-07,318.0,187.0,cliente urgente,8.0,1.5143
+OF-3010,COD-45-INX,2025-03-12,740,0.018,completada,3.9,,TRN-04,154.0,274.0,operario sustituto,13.0,0.2081
+OF-3011,VLV-DN50,2025-03-13,810,0.023,completada,4.2,turno_a,FRSD-01,151.0,246.0,,19.0,0.1864
+OF-3012,"BRD-3/4""",2025-03-14,1150,0.01,completada,2.8,turno_c,TRN-07,90.0,180.0,,12.0,0.0783
+OF-3013,COD-90-INX,2025-03-15,490,0.037,completada,6.0,turno_b,SOLD-02,207.0,315.0,,18.0,0.4224
+OF-3014,TAP-CIEG-2,2025-03-16,295,0.0069999999999999,completada,2.1,turno_a,TRN-04,47.0,97.0,,2.0,0.1593
+OF-3015,VLV-DN25,2025-03-17,880,0.02,en_curso,3.5,turno_b,FRSD-03,176.0,263.0,,18.0,0.2
+,RED-50/25,2025-04-09,660,0.017,completada,4.8,turno_c,TRN-07,191.0,289.0,,11.0,0.2894
+OF-3016,VLV-DN50,2025-03-18,-50,0.021,completada,4.0,turno_a,TRN-04,150.0,248.0,,-1.0,

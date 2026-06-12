@@ -85,6 +85,50 @@ ID_COLUMNS = [
     "id_inspeccion", "codigo_articulo"
 ]
 
+# Columna de fecha asociada a cada identificador — usada para rescatar filas
+# donde, por error de entrada en el Excel origen, la fecha quedó en la
+# columna del identificador y la columna de fecha quedó vacía.
+_ID_DATE_PAIRS = {
+    "numero_orden_fabricacion": "fecha_orden_fabricacion",
+    "id_averia": "fecha_averia",
+    "id_inspeccion": "fecha_inspeccion",
+}
+
+_EXCEL_EPOCH = pd.Timestamp("1899-12-30")
+
+
+def _rescue_misplaced_date_serials(df: pd.DataFrame) -> pd.DataFrame:
+    """
+    Corrige filas donde el identificador (ej: numero_orden_fabricacion) contiene
+    un serial de fecha de Excel (20000-60000) en lugar de un código, y la
+    columna de fecha correspondiente está vacía — típico de un error de
+    entrada donde la fecha se escribió en la columna equivocada.
+
+    Mueve el valor a la columna de fecha (convertido) y deja el identificador
+    a None; la fila se conserva, igual que otras filas con campos vacíos.
+    """
+    result = df.copy()
+
+    for id_col, fecha_col in _ID_DATE_PAIRS.items():
+        if id_col not in result.columns or fecha_col not in result.columns:
+            continue
+
+        numericos = pd.to_numeric(result[id_col], errors="coerce")
+        candidatos = (
+            numericos.notna()
+            & numericos.between(20000, 60000)
+            & result[fecha_col].isna()
+        )
+        if not candidatos.any():
+            continue
+
+        result.loc[candidatos, fecha_col] = _EXCEL_EPOCH + pd.to_timedelta(
+            numericos[candidatos], unit="D"
+        )
+        result.loc[candidatos, id_col] = None
+
+    return result
+
 
 def apply_mapping(df: pd.DataFrame, mapping: MappingResult) -> tuple[pd.DataFrame, list[str]]:
     result = df.copy()
@@ -144,6 +188,8 @@ def apply_mapping(df: pd.DataFrame, mapping: MappingResult) -> tuple[pd.DataFram
             if getattr(c, "extraer_unidad", None):
                 destino_cols.append(c.destino + "_unidad")
     result = result[[col for col in destino_cols if col in result.columns]]
+
+    result = _rescue_misplaced_date_serials(result)
 
     result = _drop_garbage_rows(result)
 
