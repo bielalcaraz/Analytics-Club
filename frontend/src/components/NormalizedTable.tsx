@@ -1,13 +1,44 @@
 "use client";
-import { NormalizedData } from "@/app/page";
+import { Anomalia, NormalizedData } from "@/app/page";
 
 type Props = {
   data: NormalizedData;
   onReset: () => void;
 };
 
+const SEVERIDAD_BADGE: Record<Anomalia["severidad"], string> = {
+  critico: "bg-red-50 border-red-200 text-red-800",
+  aviso: "bg-yellow-50 border-yellow-200 text-yellow-800",
+  info: "bg-gray-50 border-gray-200 text-gray-600",
+};
+
+const SEVERIDAD_DOT: Record<Anomalia["severidad"], string> = {
+  critico: "bg-red-500",
+  aviso: "bg-yellow-500",
+  info: "bg-gray-400",
+};
+
+const SEVERIDAD_CELL_RING: Record<Anomalia["severidad"], string> = {
+  critico: "ring-2 ring-inset ring-red-400",
+  aviso: "ring-2 ring-inset ring-yellow-400",
+  info: "ring-2 ring-inset ring-gray-400",
+};
+
+function findAnomaliaForCell(
+  row: Record<string, unknown>,
+  col: string,
+  anomalias: Anomalia[]
+): Anomalia | undefined {
+  return anomalias.find(
+    (a) =>
+      a.columna === col &&
+      Object.values(row).some((v) => v !== null && v !== undefined && String(v) === String(a.fila_id))
+  );
+}
+
 export default function NormalizedTable({ data, onReset }: Props) {
   const preview = data.filas.slice(0, 100);
+  const anomalias = data.anomalias ?? [];
 
   return (
     <div>
@@ -84,6 +115,30 @@ export default function NormalizedTable({ data, onReset }: Props) {
         </div>
       </div>
 
+      {/* Anomalies collapsible */}
+      {anomalias.length > 0 && (
+        <details className="mb-4 bg-gray-50 border border-gray-200 rounded-xl overflow-hidden" open>
+          <summary className="px-4 py-3 text-sm font-medium text-gray-700 cursor-pointer hover:bg-gray-100 select-none list-none flex items-center justify-between">
+            <span>Anomalías detectadas <span className="font-normal text-gray-400">({anomalias.length})</span></span>
+            <span className="text-gray-400 text-xs">▼</span>
+          </summary>
+          <div className="px-4 pb-4 pt-1 space-y-1.5 border-t border-gray-200">
+            {anomalias.map((a, i) => (
+              <div key={i} className={`text-xs rounded-lg px-3 py-2 border ${SEVERIDAD_BADGE[a.severidad]}`}>
+                <p className="font-medium flex items-center gap-1.5">
+                  <span className={`inline-block w-2 h-2 rounded-full flex-shrink-0 ${SEVERIDAD_DOT[a.severidad]}`} />
+                  <span className="font-mono">{a.columna}</span> · <span className="font-mono">{a.fila_id}</span>: {a.mensaje}
+                </p>
+                <p className="mt-0.5 ml-3.5 opacity-75">
+                  Valor: {a.valor}
+                  {a.media !== undefined ? ` (media del resto: ${a.media})` : ""}
+                </p>
+              </div>
+            ))}
+          </div>
+        </details>
+      )}
+
       {/* Text normalization collapsible */}
       {data.normalizaciones && Object.keys(data.normalizaciones).length > 0 && (
         <details className="mb-4 bg-gray-50 border border-gray-200 rounded-xl overflow-hidden">
@@ -151,13 +206,21 @@ export default function NormalizedTable({ data, onReset }: Props) {
             <tbody>
               {preview.map((row, i) => (
                 <tr key={i} className="border-b border-gray-50 last:border-0 hover:bg-gray-50">
-                  {data.columnas.map((col) => (
-                    <td key={col} className="px-3 py-2 text-gray-600 whitespace-nowrap max-w-32 truncate">
-                      {row[col] === null || row[col] === undefined ? (
-                        <span className="text-gray-300">—</span>
-                      ) : String(row[col])}
-                    </td>
-                  ))}
+                  {data.columnas.map((col) => {
+                    const anomalia = anomalias.length > 0 ? findAnomaliaForCell(row, col, anomalias) : undefined;
+                    const ring = anomalia ? SEVERIDAD_CELL_RING[anomalia.severidad] : "";
+                    return (
+                      <td
+                        key={col}
+                        className={`px-3 py-2 text-gray-600 whitespace-nowrap max-w-32 truncate ${ring}`}
+                        title={anomalia?.mensaje}
+                      >
+                        {row[col] === null || row[col] === undefined ? (
+                          <span className="text-gray-300">—</span>
+                        ) : String(row[col])}
+                      </td>
+                    );
+                  })}
                 </tr>
               ))}
             </tbody>

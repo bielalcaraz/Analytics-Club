@@ -1,13 +1,13 @@
 codigo_articulo,descripcion,stock_actual,stock_unidad,estado_stock,stock_minimo,stock_maximo,precio_coste,precio_coste_unidad,proveedor_principal,ubicacion,ultima_entrada,ultima_salida,valor_stock_total,dias_sin_movimiento
-MAT-001,Acero inox laminado 3mm,820.0,kg,ok,200,2000,4.2,€/kg,Aceros BCN S.L.,A-01-1,2025-03-10,2025-03-28,,441
-MAT-002,Varilla roscada M12,45.0,uds,critico,150,500,1.15,,MetalPro S.A.,B-02-3,2025-02-15,2025-03-20,,449
-MAT-003,Tubo cuadrado 50x50,950.0,kg,ok,250,1800,2.3,€,ACEROS BCN,A-05-2,2025-03-08,2025-03-25,,444
-MAT-004,Tornillo DIN 912 M6,8500.0,uds,ok,2000,15000,0.03,€/uds,Suministros Norte,C-01-1,2025-03-01,2025-03-29,,440
-MAT-005,Disco abrasivo 115mm,8.0,uds,critico,40,150,3.8,€,MetalPro S.A.,D-01-2,2025-01-20,2025-03-15,,454
-MAT-006,Perfil IPE 120,1200.0,m,ok,300,2000,2.15,€/m,Aceros BCN S.L.,A-08-1,2025-03-12,2025-03-27,,442
-MAT-007,"Electrodo rutilo 2,5mm",,kg,bajo,80,400,7.9,€,METALPRO,D-04-1,2025-01-05,2025-02-10,,487
-MAT-008,Chapa S235 2mm,480.0,kg,ok,200,1200,1.95,,Aceros BCN S.L.,A-03-3,2025-03-14,2025-03-30,,439
-MAT-009,Pintura antioxidante gris,320.0,l,exceso,50,200,12.5,€/L,Suministros Norte,E-02-1,2025-02-28,2025-03-05,,464
-MAT-010,Brida plana DN100,6.0,uds,critico,25,80,62.0,€,SUMINISTROS NORTE,B-06-2,2025-02-10,2025-03-18,,451
-MAT-011,Aceite corte soluble,95.0,,critico,100,300,8.4,€/L,MetalPro S.A.,E-01-3,2025-03-20,2025-03-31,,438
-MAT-012,Hoja sierra bimetal 300mm,14.0,uds,bajo,30,100,,,METALPRO,D-02-2,2025-03-15,2025-03-28,,441
+MAT-001,Acero inox laminado 3mm,820.0,Kg,ok,200,2000,4.2,€/kg,Aceros BCN S.L.,A-01-1,2025-03-10,2025-03-28,,441
+MAT-002,Varilla roscada M12,45.0,Uds,critico,150,500,1.15,,MetalPro S.A.,B-02-3,2025-02-15,2025-03-20,,449
+MAT-003,Tubo cuadrado 50x50,950.0,Kg,ok,250,1800,2.3,€,ACEROS BCN,A-05-2,2025-03-08,2025-03-25,,444
+MAT-004,Tornillo DIN 912 M6,8500.0,Uds,ok,2000,15000,0.03,€/uds,Suministros Norte,C-01-1,2025-03-01,2025-03-29,,440
+MAT-005,Disco abrasivo 115mm,8.0,uds.,critico,40,150,3.8,€,MetalPro S.A.,D-01-2,2025-01-20,2025-03-15,,454
+MAT-006,Perfil IPE 120,1200.0,metros,ok,300,2000,2.15,€/m,Aceros BCN S.L.,A-08-1,2025-03-12,2025-03-27,,442
+MAT-007,"Electrodo rutilo 2,5mm",,Kg,bajo,80,400,7.9,€,METALPRO,D-04-1,2025-01-05,2025-02-10,,487
+MAT-008,Chapa S235 2mm,480.0,KG,ok,200,1200,1.95,,Aceros BCN S.L.,A-03-3,2025-03-14,2025-03-30,,439
+MAT-009,Pintura antioxidante gris,320.0,L,exceso,50,200,12.5,€/L,Suministros Norte,E-02-1,2025-02-28,2025-03-05,,464
+MAT-010,Brida plana DN100,6.0,Uds,critico,25,80,62.0,€,SUMINISTROS NORTE,B-06-2,2025-02-10,2025-03-18,,451
+MAT-011,Aceite corte soluble,95.0,litros,critico,100,300,8.4,€/L,MetalPro S.A.,E-01-3,2025-03-20,2025-03-31,,438
+MAT-012,Hoja sierra bimetal 300mm,14.0,uds.,bajo,30,100,,,METALPRO,D-02-2,2025-03-15,2025-03-28,,441

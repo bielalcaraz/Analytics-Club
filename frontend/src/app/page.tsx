@@ -35,6 +35,15 @@ export type PersonGroup = {
   confianza: "alta" | "media";
 };
 
+export type Anomalia = {
+  columna: string;
+  fila_id: string;
+  valor: number | string;
+  severidad: "info" | "aviso" | "critico";
+  mensaje: string;
+  media?: number;
+};
+
 export type NormalizedData = {
   columnas: string[];
   filas: Record<string, unknown>[];
@@ -44,6 +53,7 @@ export type NormalizedData = {
   normalizaciones: Record<string, Record<string, string>>;
   posibles_duplicados: Record<string, string[][]>;
   grupos_personas?: PersonGroup[];
+  anomalias?: Anomalia[];
 };
 
 type Step = "upload" | "review" | "person-review" | "result";

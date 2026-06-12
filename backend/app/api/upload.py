@@ -21,6 +21,7 @@ from app.services.transformer import (
 from app.services.text_normalizer import detect_person_groups
 from app.services.schema_validator import validate_and_standardize, SchemaValidationError
 from app.services.enricher import enrich
+from app.services.anomaly_detector import compute_stats, detect_anomalies_with_claude
 
 router = APIRouter()
 
@@ -176,6 +177,14 @@ async def confirm_mapping(body: ConfirmRequest):
             grupos = detect_person_groups(dest, unique_vals)
             grupos_personas.extend(grupos)
 
+        # Detección de anomalías: estadísticas con pandas + interpretación
+        # contextual con Claude. Nunca debe romper el pipeline.
+        try:
+            stats = compute_stats(df_normalizado, body.mapping.schema_detectado)
+            anomalias = detect_anomalies_with_claude(stats, body.mapping.schema_detectado)
+        except Exception:
+            anomalias = []
+
         rows = dataframe_to_json(df_normalizado)
 
         return {
@@ -188,6 +197,7 @@ async def confirm_mapping(body: ConfirmRequest):
             "posibles_duplicados": posibles_duplicados,
             "grupos_personas": grupos_personas,
             "columnas_calculadas": columnas_calculadas,
+            "anomalias": anomalias,
         }
 
     finally:

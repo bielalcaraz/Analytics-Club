@@ -60,6 +60,7 @@ try:
     from app.services.transformer import apply_mapping, dataframe_to_json
     from app.services.enricher import enrich
     from app.services.schema_validator import validate_and_standardize
+    from app.services.anomaly_detector import compute_stats, detect_anomalies_with_claude
     print(f"{OK} Servicios del pipeline importados correctamente")
 except ImportError as e:
     print(f"{FAIL} Error importando servicios: {e}")
@@ -133,7 +134,19 @@ def procesar_hoja(nombre_hoja, schema_esperado):
     df_norm.to_csv(output_path, index=False)
     print(f"  {OK} Output guardado: {output_path}")
 
-    return df_norm
+    # 8. Detección de anomalías
+    anomalias = []
+    try:
+        stats = compute_stats(df_norm, mapping.schema_detectado)
+        anomalias = detect_anomalies_with_claude(stats, mapping.schema_detectado)
+        print(f"  {OK} Detección de anomalías ejecutada — {len(anomalias)} encontrada(s)")
+        for a in anomalias:
+            icono = {"critico": FAIL, "aviso": WARN, "info": OK}.get(a.get("severidad"), OK)
+            print(f"    {icono} [{a.get('severidad')}] {a.get('columna')} · {a.get('fila_id')}: {a.get('mensaje')}")
+    except Exception as e:
+        warn(f"Detección de anomalías falló: {e}")
+
+    return df_norm, anomalias
 
 
 # ── VALIDACIONES COMUNES ────────────────────────────────────────────
@@ -165,7 +178,7 @@ def validar_comunes(df, schema):
 
 
 # ── VALIDACIONES POR SCHEMA ─────────────────────────────────────────
-def validar_produccion(df):
+def validar_produccion(df, anomalias=None):
     print(f"\n  {BOLD}Validaciones producción:{RESET}")
 
     if "tasa_scrap" in df.columns:
@@ -206,8 +219,21 @@ def validar_produccion(df):
     check("columna unidades_rechazadas existe", "unidades_rechazadas" in df.columns)
     check("columna coste_unitario existe", "coste_unitario" in df.columns)
 
+    # Detección de anomalías: OF-3016 tiene cantidad_fabricada = -50 (imposible)
+    anomalias = anomalias or []
+    of3016 = [
+        a for a in anomalias
+        if a.get("fila_id") == "OF-3016" and a.get("columna") == "cantidad_fabricada"
+    ]
+    check("OF-3016 (cantidad_fabricada negativa) detectada como anomalía",
+          len(of3016) > 0)
+    if of3016:
+        check("OF-3016 anomalía con severidad 'critico'",
+              of3016[0].get("severidad") == "critico",
+              of3016[0].get("severidad"), "critico")
 
-def validar_mantenimiento(df):
+
+def validar_mantenimiento(df, anomalias=None):
     print(f"\n  {BOLD}Validaciones mantenimiento:{RESET}")
 
     if "tipo_mantenimiento" in df.columns:
@@ -262,7 +288,7 @@ def validar_mantenimiento(df):
             check("AV-107 tiempo_parada nulo", pd.isna(tiempo))
 
 
-def validar_inventario(df):
+def validar_inventario(df, anomalias=None):
     print(f"\n  {BOLD}Validaciones inventario:{RESET}")
 
     if "estado_stock" in df.columns:
@@ -295,7 +321,7 @@ def validar_inventario(df):
               f"{len(con_simbolo)} valores con símbolo" if len(con_simbolo) > 0 else None)
 
 
-def validar_calidad(df):
+def validar_calidad(df, anomalias=None):
     print(f"\n  {BOLD}Validaciones calidad:{RESET}")
 
     if "resultado_inspeccion" in df.columns:
@@ -353,10 +379,11 @@ hojas = [
 ]
 
 for nombre_hoja, schema_esperado, validar_fn in hojas:
-    df = procesar_hoja(nombre_hoja, schema_esperado)
-    if df is not None:
+    resultado = procesar_hoja(nombre_hoja, schema_esperado)
+    if resultado is not None:
+        df, anomalias = resultado
         validar_comunes(df, schema_esperado)
-        validar_fn(df)
+        validar_fn(df, anomalias)
 
 # ── RESUMEN FINAL ───────────────────────────────────────────────────
 separador("RESUMEN")
