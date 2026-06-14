@@ -9,7 +9,7 @@ CTRL-507,CIL-5500-D,2025-03-09,rechazado,290,22,rugosidad,L2,Xavi R.,desguace,1.
 CTRL-508,PN-6611-A,2025-03-10,aprobado,140,0,sin_defecto,L1,MARC B.,,0.6,turno_noche,0.0
 CTRL-509,PN-6611-A,2025-03-11,rechazado,260,4,porosidad,L3,L. Ferrer,retrabajo,1.3,turno_manana,1.54
 CTRL-510,CIL-5500-D,2025-03-12,aprobado,380,0,sin_defecto,L2,Xavi R.,,1.8,turno_tarde,0.0
-CTRL-511,PN-9900-C,2025-03-13,rechazado,210,18,,L1,Marc B.,desguace,2.2,turno_manana,8.57
+CTRL-511,PN-9900-C,2025-03-13,rechazado,210,18,grieta,L1,Marc B.,desguace,2.2,turno_manana,8.57
 CTRL-512,PN-6611-A,2025-03-14,aprobado,155,0,sin_defecto,L2,Laia F.,,0.7,turno_noche,0.0
 CTRL-513,CIL-5500-D,2025-03-15,aprobado,330,0,sin_defecto,,Xavi R.,,1.4,,0.0
 CTRL-515,PN-6611-A,2025-03-17,aprobado,270,0,sin_defecto,L1,Laia F.,,1.0,turno_manana,0.0
