@@ -86,7 +86,13 @@ def _enrich_inventario(df: pd.DataFrame) -> pd.DataFrame:
             actual, precio = row["stock_actual"], row["precio_coste"]
             if pd.isna(unidad_stock) or pd.isna(unidad_precio) or pd.isna(actual) or pd.isna(precio):
                 return None
-            if str(unidad_stock).strip().lower() != str(unidad_precio).strip().lower():
+            unidad_precio = str(unidad_precio).strip()
+            if "/" not in unidad_precio:
+                # "€" sin unidad por cantidad (ej: precio total, no por kg/uds...)
+                # no se puede comparar con stock_unidad de forma fiable
+                return None
+            unidad_precio_base = unidad_precio.split("/")[-1].strip()
+            if unidad_precio_base.lower() != str(unidad_stock).strip().lower():
                 return None
             return round(float(actual) * float(precio), 2)
 

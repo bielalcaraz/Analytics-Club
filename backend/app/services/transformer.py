@@ -15,8 +15,11 @@ _DATE_FORMATS = [
     "%d %B %Y", "%d %B, %Y",   # "4 January 2025"
 ]
 
-# Regex to split a cell like "3,45€/kg" or "850 u" into number + unit
-_EXTRACT_RE = re.compile(r"^\s*(?P<num>-?\d[\d.,]*)\s*(?P<unit>\S+)?\s*$")
+# Regex to split a cell like "3,45€/kg", "850 u" or "EUR 15,50" into number + unit
+_EXTRACT_RE = re.compile(
+    r"^\s*(?P<prefix>EUR|€|\$)?\s*(?P<num>-?\d[\d.,]*)\s*(?P<unit>\S+)?\s*$",
+    re.IGNORECASE,
+)
 
 _UNIT_ALIASES: dict[str, str] = {
     "u": "uds", "U": "uds", "ud": "uds", "Ud": "uds",
@@ -35,12 +38,28 @@ _ESTADO_STOCK_FALLBACK: dict[str, str] = {
     "qc hold": "en_cuarentena", "hold": "en_cuarentena",
 }
 
+# Fallback para stock_unidad: se aplica DESPUÉS del dict valores de Claude,
+# para cubrir variantes de unidad que no aparecieron en la muestra de 10 filas.
+_STOCK_UNIDAD_FALLBACK: dict[str, str] = {
+    "kg": "kg", "kgs": "kg", "kilo": "kg", "kilos": "kg",
+    "kilogramo": "kg", "kilogramos": "kg",
+    "uds": "uds", "ud": "uds", "u": "uds", "unidad": "uds", "unidades": "uds",
+    "pcs": "uds", "pz": "uds", "pza": "uds", "pzas": "uds",
+    "m": "m", "metro": "m", "metros": "m",
+    "m2": "m2", "m²": "m2", "metro2": "m2", "metros2": "m2",
+    "m3": "m3", "m³": "m3", "metro3": "m3", "metros3": "m3",
+    "l": "l", "lt": "l", "lts": "l", "litro": "l", "litros": "l",
+    "t": "t", "tn": "t", "tonelada": "t", "toneladas": "t",
+}
+
 
 def extract_value_and_unit(val) -> dict:
     """
-    '3,45€/kg' → {'valor': 3.45, 'unidad': '€/kg'}
-    '850 u'    → {'valor': 850.0, 'unidad': 'uds'}
-    '0.85'     → {'valor': 0.85, 'unidad': None}
+    '3,45€/kg'  → {'valor': 3.45, 'unidad': '€/kg'}
+    '850 u'     → {'valor': 850.0, 'unidad': 'uds'}
+    '0.85'      → {'valor': 0.85, 'unidad': None}
+    'EUR 15,50' → {'valor': 15.5, 'unidad': '€'}
+    '15.50 EUR' → {'valor': 15.5, 'unidad': '€'}
     """
     if val is None or (isinstance(val, float) and pd.isna(val)):
         return {"valor": None, "unidad": None}
@@ -54,6 +73,7 @@ def extract_value_and_unit(val) -> dict:
 
     num_str = m.group("num")
     raw_unit = (m.group("unit") or "").strip()
+    prefix = m.group("prefix")
 
     # Parse number: handle European format "1.200,00" and plain "3,45"
     ns = num_str
@@ -67,11 +87,13 @@ def extract_value_and_unit(val) -> dict:
         valor = None
 
     if not raw_unit:
-        return {"valor": valor, "unidad": None}
+        return {"valor": valor, "unidad": "€" if prefix else None}
 
     # Normalize compound units (€/u → €/uds) and standalone aliases
     unit = re.sub(r"/[uU]\b", "/uds", raw_unit)
     unit = _UNIT_ALIASES.get(unit, unit)
+    if unit.upper() == "EUR":
+        unit = "€"
     return {"valor": valor, "unidad": unit or None}
 
 
@@ -228,13 +250,18 @@ def apply_mapping(df: pd.DataFrame, mapping: MappingResult) -> tuple[pd.DataFram
         result[col.origen] = _convert_type(result[col.origen], col)
 
         if col.valores and col.tipo != "boolean":
-            # Para estado_stock, enriquecer el dict de Claude con el fallback canónico.
-            # Así los valores fuera de la muestra (ej: "exceso stock" en fila 23)
-            # quedan cubiertos aunque Claude no los haya visto.
+            # Para estado_stock / stock_unidad, enriquecer el dict de Claude con
+            # el fallback canónico. Así los valores fuera de la muestra (ej:
+            # "exceso stock" en fila 23, "litros" en fila 11) quedan cubiertos
+            # aunque Claude no los haya visto.
             mapping_dict = col.valores
             if col.destino == "estado_stock":
                 # fallback tiene menor prioridad: Claude manda si tiene la clave
                 merged = {k: v for k, v in _ESTADO_STOCK_FALLBACK.items()}
+                merged.update({k: v for k, v in col.valores.items() if v is not None})
+                mapping_dict = merged
+            elif col.destino == "stock_unidad":
+                merged = {k: v for k, v in _STOCK_UNIDAD_FALLBACK.items()}
                 merged.update({k: v for k, v in col.valores.items() if v is not None})
                 mapping_dict = merged
             def _map_stock(v, m=mapping_dict):
@@ -249,6 +276,13 @@ def apply_mapping(df: pd.DataFrame, mapping: MappingResult) -> tuple[pd.DataFram
                     return None
                 return _ESTADO_STOCK_FALLBACK.get(v.lower().strip(), None)
             result[col.origen] = result[col.origen].astype(str).str.strip().map(_map_stock_fallback)
+        elif col.destino == "stock_unidad":
+            # Claude no generó valores dict para esta columna — aplicar fallback igualmente
+            def _map_unidad_fallback(v):
+                if not isinstance(v, str) or v in ("None", "nan", ""):
+                    return None
+                return _STOCK_UNIDAD_FALLBACK.get(v.lower().strip(), None)
+            result[col.origen] = result[col.origen].astype(str).str.strip().map(_map_unidad_fallback)
 
     rename_map = {}
     for c in mapping.columnas:
