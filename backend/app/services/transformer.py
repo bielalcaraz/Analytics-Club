@@ -3,6 +3,7 @@ import json
 import anthropic
 import pandas as pd
 from app.models.mapping import MappingResult, ColumnMapping
+from app.schemas.canonical import CANONICAL_SCHEMAS
 from app.services.text_normalizer import normalize_free_text
 
 _DATE_FORMATS = [
@@ -85,49 +86,125 @@ ID_COLUMNS = [
     "id_inspeccion", "codigo_articulo"
 ]
 
-# Columna de fecha asociada a cada identificador — usada para rescatar filas
-# donde, por error de entrada en el Excel origen, la fecha quedó en la
-# columna del identificador y la columna de fecha quedó vacía.
-_ID_DATE_PAIRS = {
-    "numero_orden_fabricacion": "fecha_orden_fabricacion",
-    "id_averia": "fecha_averia",
-    "id_inspeccion": "fecha_inspeccion",
-}
-
-_EXCEL_EPOCH = pd.Timestamp("1899-12-30")
+# Rango de seriales de fecha de Excel que puede aparecer por error en una
+# columna de ID (ej: "Nº_OF" = 45756 en vez de "OF-3008")
+_SERIAL_MIN = 30000
+_SERIAL_MAX = 60000
 
 
-def _rescue_misplaced_date_serials(df: pd.DataFrame) -> pd.DataFrame:
+def _es_vacio(valor) -> bool:
+    if pd.isna(valor):
+        return True
+    if isinstance(valor, str) and valor.strip() == "":
+        return True
+    return False
+
+
+def _fmt_num(valor) -> str:
+    f = float(valor)
+    return str(int(f)) if f.is_integer() else str(f)
+
+
+def _json_safe(valor):
+    if pd.isna(valor):
+        return None
+    if isinstance(valor, pd.Timestamp):
+        return valor.strftime("%Y-%m-%d")
+    if hasattr(valor, "item"):
+        return valor.item()
+    return valor
+
+
+def _fila_a_dict(row: pd.Series) -> dict:
+    return {str(col): _json_safe(val) for col, val in row.items()}
+
+
+def _es_numerico_valido(valor, col: ColumnMapping) -> bool:
+    if getattr(col, "extraer_unidad", None):
+        return extract_value_and_unit(valor)["valor"] is not None
+
+    s = pd.Series([valor])
+    if col.limpieza:
+        s = _apply_cleaning(s, col.limpieza)
+    return pd.to_numeric(_fix_numeric(s), errors="coerce").notna().iloc[0]
+
+
+def _detectar_problema(
+    df: pd.DataFrame, idx, col: ColumnMapping, required: set[str]
+) -> str | None:
     """
-    Corrige filas donde el identificador (ej: numero_orden_fabricacion) contiene
-    un serial de fecha de Excel (20000-60000) en lugar de un código, y la
-    columna de fecha correspondiente está vacía — típico de un error de
-    entrada donde la fecha se escribió en la columna equivocada.
-
-    Mueve el valor a la columna de fecha (convertido) y deja el identificador
-    a None; la fila se conserva, igual que otras filas con campos vacíos.
+    Comprueba si el valor original (sin transformar) de `col` en la fila `idx`
+    es coherente con el tipo/esquema esperado. Devuelve el motivo si la fila
+    debe excluirse para revisión manual, o None si es válida.
     """
-    result = df.copy()
+    valor = df.at[idx, col.origen]
+    vacio = _es_vacio(valor)
 
-    for id_col, fecha_col in _ID_DATE_PAIRS.items():
-        if id_col not in result.columns or fecha_col not in result.columns:
-            continue
+    # Caso A: columna de ID con un valor numérico en rango de fecha de Excel
+    if col.tipo == "string" and col.destino in ID_COLUMNS and not vacio:
+        numerico = pd.to_numeric(valor, errors="coerce")
+        if pd.notna(numerico) and _SERIAL_MIN <= numerico <= _SERIAL_MAX:
+            return (
+                f"Valor numérico en rango de fecha de Excel ({_fmt_num(numerico)}) "
+                "encontrado en columna de ID - posible desplazamiento de columnas"
+            )
 
-        numericos = pd.to_numeric(result[id_col], errors="coerce")
-        candidatos = (
-            numericos.notna()
-            & numericos.between(20000, 60000)
-            & result[fecha_col].isna()
-        )
-        if not candidatos.any():
-            continue
+    # Caso B: identificador o fecha obligatorios sin valor en el Excel original
+    if vacio:
+        if col.destino in required and (
+            col.destino in ID_COLUMNS or col.tipo == "date"
+        ):
+            return f"La columna obligatoria '{col.destino}' no tiene valor en el Excel original"
+        return None
 
-        result.loc[candidatos, fecha_col] = _EXCEL_EPOCH + pd.to_timedelta(
-            numericos[candidatos], unit="D"
-        )
-        result.loc[candidatos, id_col] = None
+    # Caso C: fecha no reconocible (ni como fecha ni como serial de Excel)
+    if col.tipo == "date":
+        parsed = _parse_dates_robust(pd.Series([valor]), hint_format=col.formato)
+        if parsed.isna().iloc[0]:
+            return f"El valor '{valor}' no se puede interpretar como fecha"
 
-    return result
+    # Caso D: valor numérico esperado pero con contenido no reconocible
+    if col.tipo in ("float", "integer") and not _es_numerico_valido(valor, col):
+        return f"El valor '{valor}' no es numérico y no se reconoce su unidad"
+
+    return None
+
+
+def detect_problematic_rows(
+    df: pd.DataFrame, mapping: MappingResult
+) -> tuple[pd.DataFrame, list[dict]]:
+    """
+    Revisa el DataFrame crudo (antes de aplicar el mapeo), fila por fila.
+    Si el valor original de una columna no encaja con el tipo/esquema
+    esperado, la fila se separa para revisión manual en vez de convertirla
+    o adivinar su valor correcto.
+
+    Devuelve (df_limpio, filas_problematicas): df_limpio sigue el pipeline
+    normal (apply_mapping, enrich, ...); las filas problemáticas nunca llegan
+    a esas funciones.
+    """
+    required = set(CANONICAL_SCHEMAS.get(mapping.schema_detectado, {}).get("required", {}))
+    columnas = [c for c in mapping.columnas if c.origen in df.columns]
+
+    filas_problematicas: list[dict] = []
+    indices_problematicos: list = []
+
+    for idx in df.index:
+        for col in columnas:
+            motivo = _detectar_problema(df, idx, col, required)
+            if motivo:
+                filas_problematicas.append({
+                    "fila_excel": int(idx) + 2,
+                    "columna": col.destino,
+                    "valor_encontrado": _json_safe(df.at[idx, col.origen]),
+                    "motivo": motivo,
+                    "datos_fila": _fila_a_dict(df.loc[idx]),
+                })
+                indices_problematicos.append(idx)
+                break
+
+    df_limpio = df.drop(index=indices_problematicos).reset_index(drop=True)
+    return df_limpio, filas_problematicas
 
 
 def apply_mapping(df: pd.DataFrame, mapping: MappingResult) -> tuple[pd.DataFrame, list[str]]:
@@ -188,8 +265,6 @@ def apply_mapping(df: pd.DataFrame, mapping: MappingResult) -> tuple[pd.DataFram
             if getattr(c, "extraer_unidad", None):
                 destino_cols.append(c.destino + "_unidad")
     result = result[[col for col in destino_cols if col in result.columns]]
-
-    result = _rescue_misplaced_date_serials(result)
 
     result = _drop_garbage_rows(result)
 

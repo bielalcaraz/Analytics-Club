@@ -44,6 +44,14 @@ export type Anomalia = {
   media?: number;
 };
 
+export type FilaExcluida = {
+  fila_excel: number;
+  columna: string;
+  valor_encontrado: unknown;
+  motivo: string;
+  datos_fila: Record<string, unknown>;
+};
+
 export type NormalizedData = {
   columnas: string[];
   filas: Record<string, unknown>[];
@@ -54,6 +62,8 @@ export type NormalizedData = {
   posibles_duplicados: Record<string, string[][]>;
   grupos_personas?: PersonGroup[];
   anomalias?: Anomalia[];
+  filas_excluidas?: FilaExcluida[];
+  total_filas_excluidas?: number;
 };
 
 type Step = "upload" | "review" | "person-review" | "result";

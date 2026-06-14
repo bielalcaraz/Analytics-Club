@@ -15,6 +15,7 @@ from app.services.claude_mapper import map_columns_with_claude
 from app.services.transformer import (
     apply_mapping_with_warnings,
     dataframe_to_json,
+    detect_problematic_rows,
     _PERSON_COLS,
     _ESTADO_STOCK_FALLBACK,
 )
@@ -90,8 +91,13 @@ async def confirm_mapping(body: ConfirmRequest):
     try:
         df = read_excel_safe(temp_path)
 
+        # Detección de filas problemáticas: filas cuyo valor original no
+        # encaja con el tipo/esquema esperado se separan para revisión
+        # manual y nunca llegan al resto del pipeline.
+        df_limpio, filas_excluidas = detect_problematic_rows(df, body.mapping)
+
         df_normalizado, advertencias, normalizaciones, posibles_duplicados = (
-            apply_mapping_with_warnings(df, body.mapping)
+            apply_mapping_with_warnings(df_limpio, body.mapping)
         )
 
         # Validación final de esquema canónico: garantiza columnas estándar
@@ -126,7 +132,7 @@ async def confirm_mapping(body: ConfirmRequest):
         for col in body.mapping.columnas:
             if not col.valores or col.tipo == "boolean":
                 continue
-            if col.origen not in df.columns:
+            if col.origen not in df_limpio.columns:
                 continue
 
             mapping_dict = dict(col.valores)
@@ -138,7 +144,7 @@ async def confirm_mapping(body: ConfirmRequest):
             def _reconocido(v, m=mapping_dict):
                 return m.get(v.lower()) is not None or m.get(v) is not None
 
-            raw_vals = df[col.origen].astype(str).str.strip()
+            raw_vals = df_limpio[col.origen].astype(str).str.strip()
             no_vacios = raw_vals[~raw_vals.isin(["", "nan", "None"])]
             sin_reconocer = ~no_vacios.apply(_reconocido)
 
@@ -198,6 +204,8 @@ async def confirm_mapping(body: ConfirmRequest):
             "grupos_personas": grupos_personas,
             "columnas_calculadas": columnas_calculadas,
             "anomalias": anomalias,
+            "filas_excluidas": filas_excluidas,
+            "total_filas_excluidas": len(filas_excluidas),
         }
 
     finally:

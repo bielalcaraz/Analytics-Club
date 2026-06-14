@@ -57,7 +57,7 @@ def separador(titulo):
 try:
     from app.services.excel_reader import read_excel_safe, extract_sample, clean_structural_rows
     from app.services.claude_mapper import map_columns_with_claude
-    from app.services.transformer import apply_mapping, dataframe_to_json
+    from app.services.transformer import apply_mapping, dataframe_to_json, detect_problematic_rows
     from app.services.enricher import enrich
     from app.services.schema_validator import validate_and_standardize
     from app.services.anomaly_detector import compute_stats, detect_anomalies_with_claude
@@ -102,9 +102,20 @@ def procesar_hoja(nombre_hoja, schema_esperado):
         print(f"  {FAIL} Error en Claude mapper: {e}")
         return None
 
-    # 4. Transformar
+    # 4. Detectar filas problemáticas (antes de aplicar el mapeo)
     try:
-        df_norm, advertencias_dedup = apply_mapping(df_raw, mapping)
+        df_limpio, filas_excluidas = detect_problematic_rows(df_raw, mapping)
+        if filas_excluidas:
+            print(f"  {WARN} {len(filas_excluidas)} fila(s) excluida(s) por datos problemáticos:")
+            for f in filas_excluidas:
+                print(f"    - Fila Excel #{f['fila_excel']} ({f['columna']}): {f['motivo']}")
+    except Exception as e:
+        warn(f"Detección de filas problemáticas falló: {e}")
+        df_limpio, filas_excluidas = df_raw, []
+
+    # 5. Transformar
+    try:
+        df_norm, advertencias_dedup = apply_mapping(df_limpio, mapping)
         print(f"  {OK} Transformación aplicada — {len(df_norm)} filas")
         for adv in advertencias_dedup:
             warn(adv)
@@ -112,14 +123,14 @@ def procesar_hoja(nombre_hoja, schema_esperado):
         print(f"  {FAIL} Error en transformer: {e}")
         return None
 
-    # 5. Enriquecer
+    # 6. Enriquecer
     try:
         df_norm = enrich(df_norm, mapping.schema_detectado)
         print(f"  {OK} Enriquecimiento aplicado")
     except Exception as e:
         warn(f"Enriquecimiento falló: {e}")
 
-    # 6. Validar esquema canónico
+    # 7. Validar esquema canónico
     try:
         df_norm, advertencias = validate_and_standardize(df_norm, mapping.schema_detectado)
         if advertencias:
@@ -129,12 +140,12 @@ def procesar_hoja(nombre_hoja, schema_esperado):
     except Exception as e:
         warn(f"Validación esquema falló: {e}")
 
-    # 7. Guardar output
+    # 8. Guardar output
     output_path = OUTPUT_DIR / f"{nombre_hoja.lower().replace(' ', '_')}_output.csv"
     df_norm.to_csv(output_path, index=False)
     print(f"  {OK} Output guardado: {output_path}")
 
-    # 8. Detección de anomalías
+    # 9. Detección de anomalías
     anomalias = []
     try:
         stats = compute_stats(df_norm, mapping.schema_detectado)
@@ -146,7 +157,7 @@ def procesar_hoja(nombre_hoja, schema_esperado):
     except Exception as e:
         warn(f"Detección de anomalías falló: {e}")
 
-    return df_norm, anomalias
+    return df_norm, anomalias, filas_excluidas
 
 
 # ── VALIDACIONES COMUNES ────────────────────────────────────────────
@@ -178,7 +189,7 @@ def validar_comunes(df, schema):
 
 
 # ── VALIDACIONES POR SCHEMA ─────────────────────────────────────────
-def validar_produccion(df, anomalias=None):
+def validar_produccion(df, anomalias=None, filas_excluidas=None):
     print(f"\n  {BOLD}Validaciones producción:{RESET}")
 
     if "tasa_scrap" in df.columns:
@@ -232,8 +243,19 @@ def validar_produccion(df, anomalias=None):
               of3016[0].get("severidad") == "critico",
               of3016[0].get("severidad"), "critico")
 
+    # Fila con serial de Excel (45756) en numero_orden_fabricacion: se excluye
+    # del dataset para revisión manual en vez de adivinar su valor correcto
+    filas_excluidas = filas_excluidas or []
+    check("Al menos 1 fila excluida por datos problemáticos",
+          len(filas_excluidas) >= 1, len(filas_excluidas))
 
-def validar_mantenimiento(df, anomalias=None):
+    if "numero_orden_fabricacion" in df.columns:
+        con_serial = df["numero_orden_fabricacion"].astype(str).isin(["45756", "45756.0"])
+        check("Fila con serial 45756 no aparece en numero_orden_fabricacion del dataset final",
+              not con_serial.any())
+
+
+def validar_mantenimiento(df, anomalias=None, filas_excluidas=None):
     print(f"\n  {BOLD}Validaciones mantenimiento:{RESET}")
 
     if "tipo_mantenimiento" in df.columns:
@@ -288,7 +310,7 @@ def validar_mantenimiento(df, anomalias=None):
             check("AV-107 tiempo_parada nulo", pd.isna(tiempo))
 
 
-def validar_inventario(df, anomalias=None):
+def validar_inventario(df, anomalias=None, filas_excluidas=None):
     print(f"\n  {BOLD}Validaciones inventario:{RESET}")
 
     if "estado_stock" in df.columns:
@@ -321,7 +343,7 @@ def validar_inventario(df, anomalias=None):
               f"{len(con_simbolo)} valores con símbolo" if len(con_simbolo) > 0 else None)
 
 
-def validar_calidad(df, anomalias=None):
+def validar_calidad(df, anomalias=None, filas_excluidas=None):
     print(f"\n  {BOLD}Validaciones calidad:{RESET}")
 
     if "resultado_inspeccion" in df.columns:
@@ -381,9 +403,9 @@ hojas = [
 for nombre_hoja, schema_esperado, validar_fn in hojas:
     resultado = procesar_hoja(nombre_hoja, schema_esperado)
     if resultado is not None:
-        df, anomalias = resultado
+        df, anomalias, filas_excluidas = resultado
         validar_comunes(df, schema_esperado)
-        validar_fn(df, anomalias)
+        validar_fn(df, anomalias, filas_excluidas)
 
 # ── RESUMEN FINAL ───────────────────────────────────────────────────
 separador("RESUMEN")

@@ -1,4 +1,5 @@
 "use client";
+import { useState } from "react";
 import { Anomalia, NormalizedData } from "@/app/page";
 
 type Props = {
@@ -39,9 +40,86 @@ function findAnomaliaForCell(
 export default function NormalizedTable({ data, onReset }: Props) {
   const preview = data.filas.slice(0, 100);
   const anomalias = data.anomalias ?? [];
+  const filasExcluidas = data.filas_excluidas ?? [];
+  const [excluidasConfirmadas, setExcluidasConfirmadas] = useState<Set<number>>(new Set());
+
+  const toggleExcluida = (i: number) => {
+    setExcluidasConfirmadas((prev) => {
+      const next = new Set(prev);
+      if (next.has(i)) {
+        next.delete(i);
+      } else {
+        next.add(i);
+      }
+      return next;
+    });
+  };
 
   return (
     <div>
+      {/* Filas excluidas panel */}
+      {filasExcluidas.length > 0 && (
+        <div className="bg-orange-50 border border-orange-200 rounded-xl p-4 mb-4">
+          <div className="flex items-start gap-3">
+            <div className="w-8 h-8 bg-orange-400 rounded-lg flex items-center justify-center flex-shrink-0 mt-0.5">
+              <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z" />
+              </svg>
+            </div>
+            <div className="flex-1">
+              <p className="text-sm font-medium text-orange-900">
+                {filasExcluidas.length} fila{filasExcluidas.length === 1 ? "" : "s"} no se han podido procesar y se han excluido del resultado
+              </p>
+              <p className="text-xs text-orange-700 mt-0.5 mb-2">
+                Revísalas antes de continuar: corrige el Excel original y vuelve a subirlo, o decide ignorarlas conscientemente.
+              </p>
+              <div className="space-y-2">
+                {filasExcluidas.map((fila, i) => (
+                  <div key={i} className="text-xs bg-white border border-orange-200 rounded-lg px-3 py-2">
+                    <p className="font-medium text-orange-900">
+                      Fila Excel #{fila.fila_excel} — columna <span className="font-mono">{fila.columna}</span>
+                    </p>
+                    <p className="mt-0.5 text-orange-800">
+                      Valor encontrado:{" "}
+                      <span className="font-mono">
+                        {fila.valor_encontrado === null || fila.valor_encontrado === undefined
+                          ? "—"
+                          : String(fila.valor_encontrado)}
+                      </span>
+                    </p>
+                    <p className="mt-0.5 text-orange-700">Motivo: {fila.motivo}</p>
+                    <details className="mt-1.5">
+                      <summary className="cursor-pointer text-orange-600 hover:text-orange-800 select-none">
+                        Ver datos completos de la fila ▾
+                      </summary>
+                      <div className="mt-1.5 grid grid-cols-2 gap-x-3 gap-y-0.5 bg-orange-50 rounded p-2">
+                        {Object.entries(fila.datos_fila).map(([k, v]) => (
+                          <div key={k} className="flex justify-between gap-2">
+                            <span className="font-mono text-orange-500">{k}</span>
+                            <span className="text-orange-900 truncate">
+                              {v === null || v === undefined ? "—" : String(v)}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    </details>
+                    <label className="mt-1.5 flex items-center gap-1.5 text-orange-700 cursor-pointer select-none">
+                      <input
+                        type="checkbox"
+                        checked={excluidasConfirmadas.has(i)}
+                        onChange={() => toggleExcluida(i)}
+                        className="rounded border-orange-300"
+                      />
+                      Excluir permanentemente esta fila
+                    </label>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Warnings banner */}
       {data.advertencias?.length > 0 && (
         <div className="bg-yellow-50 border border-yellow-200 rounded-xl p-4 mb-4">
