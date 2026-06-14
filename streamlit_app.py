@@ -13,7 +13,7 @@ load_dotenv(Path(__file__).parent / "backend" / ".env")
 
 from app.services.excel_reader import read_excel_safe, extract_sample, clean_structural_rows
 from app.services.claude_mapper import map_columns_with_claude
-from app.services.transformer import apply_mapping_with_warnings, _PERSON_COLS
+from app.services.transformer import apply_mapping_with_warnings, detect_problematic_rows, _PERSON_COLS
 from app.services.text_normalizer import detect_person_groups
 from app.models.mapping import MappingResult, ColumnMapping
 
@@ -24,7 +24,7 @@ st.caption("Upload Excel → Claude mapea columnas → Python transforma")
 # ── Estado de sesión ─────────────────────────────────────────────────────────
 SESSION_KEYS = ("df_full", "mapping", "df_normalized", "sample_info",
                 "sheet_names", "duplicates_df", "df_with_selection", "normalizaciones",
-                "posibles_duplicados", "grupos_personas", "grupos_referencias")
+                "posibles_duplicados", "grupos_personas", "grupos_referencias", "filas_excluidas")
 for key in SESSION_KEYS:
     if key not in st.session_state:
         st.session_state[key] = None
@@ -166,9 +166,14 @@ if st.session_state.mapping is not None:
             if st.button("Confirmar mapeo y transformar", type="primary"):
                 with st.spinner("Aplicando transformaciones y normalizando texto con Claude..."):
                     try:
+                        df_limpio, filas_excluidas = detect_problematic_rows(
+                            st.session_state.df_full, st.session_state.mapping
+                        )
+                        st.session_state.filas_excluidas = filas_excluidas
+
                         df_result, warnings, normalizaciones, posibles_duplicados = (
                             apply_mapping_with_warnings(
-                                st.session_state.df_full, st.session_state.mapping
+                                df_limpio, st.session_state.mapping
                             )
                         )
                         df_result = df_result.round(6)
@@ -332,6 +337,28 @@ if st.session_state.mapping is not None:
     if st.session_state.df_normalized is not None:
         df_norm = st.session_state.df_normalized
         dups: pd.DataFrame | None = st.session_state.duplicates_df
+
+        # ── Filas excluidas del resultado (antes de la tabla) ────────────
+        filas_excluidas = st.session_state.filas_excluidas or []
+        if filas_excluidas:
+            st.subheader("⚠️ Filas excluidas del resultado")
+            st.warning(
+                f"**{len(filas_excluidas)} fila(s)** no se han podido procesar y se han "
+                "excluido del resultado. Revísalas antes de continuar: corrige el Excel "
+                "original y vuelve a subirlo, o decide ignorarlas conscientemente."
+            )
+            for i, fila in enumerate(filas_excluidas):
+                with st.container(border=True):
+                    st.markdown(
+                        f"**Fila Excel #{fila['fila_excel']}** — columna `{fila['columna']}`"
+                    )
+                    valor = fila["valor_encontrado"]
+                    st.markdown(f"Valor encontrado: `{'—' if valor is None else valor}`")
+                    st.caption(f"Motivo: {fila['motivo']}")
+                    with st.expander("Ver datos completos de la fila"):
+                        st.json(fila["datos_fila"])
+                    st.checkbox("Excluir permanentemente esta fila", key=f"excluir_perm_{i}")
+            st.divider()
 
         # ── Revisión de duplicados (antes de la tabla y la descarga) ─────
         if dups is not None:
