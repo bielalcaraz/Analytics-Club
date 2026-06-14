@@ -40,10 +40,13 @@ _ESTADO_STOCK_FALLBACK: dict[str, str] = {
 
 # Fallback para stock_unidad: se aplica DESPUÉS del dict valores de Claude,
 # para cubrir variantes de unidad que no aparecieron en la muestra de 10 filas.
+# Las claves van en minúsculas porque _map_stock/_map_unidad_fallback hacen
+# v.lower() antes de buscar — así "Kg", "KG", "kg" o "Uds.", "UDS", "uds"
+# resuelven todas a la misma clave.
 _STOCK_UNIDAD_FALLBACK: dict[str, str] = {
     "kg": "kg", "kgs": "kg", "kilo": "kg", "kilos": "kg",
     "kilogramo": "kg", "kilogramos": "kg",
-    "uds": "uds", "ud": "uds", "u": "uds", "unidad": "uds", "unidades": "uds",
+    "uds": "uds", "uds.": "uds", "ud": "uds", "u": "uds", "unidad": "uds", "unidades": "uds",
     "pcs": "uds", "pz": "uds", "pza": "uds", "pzas": "uds",
     "m": "m", "metro": "m", "metros": "m",
     "m2": "m2", "m²": "m2", "metro2": "m2", "metros2": "m2",
@@ -264,10 +267,16 @@ def apply_mapping(df: pd.DataFrame, mapping: MappingResult) -> tuple[pd.DataFram
                 merged = {k: v for k, v in _STOCK_UNIDAD_FALLBACK.items()}
                 merged.update({k: v for k, v in col.valores.items() if v is not None})
                 mapping_dict = merged
-            def _map_stock(v, m=mapping_dict):
+            def _map_stock(v, m=mapping_dict, destino=col.destino):
                 if not isinstance(v, str) or v in ("None", "nan", ""):
                     return None
-                return m.get(v.lower(), m.get(v, None))
+                mapped = m.get(v.lower(), m.get(v, None))
+                # El dict de Claude puede devolver el valor con mayúsculas
+                # (ej. "Uds", "Kg") tal y como apareció en el Excel; el enum
+                # canónico de stock_unidad es siempre en minúsculas.
+                if destino == "stock_unidad" and isinstance(mapped, str):
+                    return mapped.lower()
+                return mapped
             result[col.origen] = result[col.origen].astype(str).str.strip().map(_map_stock)
         elif col.destino == "estado_stock":
             # Claude no generó valores dict para esta columna — aplicar fallback igualmente
