@@ -1,5 +1,6 @@
 import re
 import json
+import unicodedata
 import anthropic
 import pandas as pd
 from app.models.mapping import MappingResult, ColumnMapping
@@ -24,6 +25,16 @@ _EXTRACT_RE = re.compile(
 _UNIT_ALIASES: dict[str, str] = {
     "u": "uds", "U": "uds", "ud": "uds", "Ud": "uds",
 }
+
+
+def _strip_accents(s: str) -> str:
+    return "".join(c for c in unicodedata.normalize("NFKD", s) if not unicodedata.combining(c))
+
+
+def _normalize_key(v: str) -> str:
+    """minúsculas + sin acentos + sin espacios sobrantes, para comparar contra
+    diccionarios de equivalencias case-insensitive (ej. _TIPO_DEFECTO_FALLBACK)."""
+    return _strip_accents(v).lower().strip()
 
 # Fallback para estado_stock: se aplica DESPUÉS del dict valores de Claude,
 # para cubrir valores que no aparecieron en la muestra de 10 filas.
@@ -53,6 +64,28 @@ _STOCK_UNIDAD_FALLBACK: dict[str, str] = {
     "m3": "m3", "m³": "m3", "metro3": "m3", "metros3": "m3",
     "l": "l", "lt": "l", "lts": "l", "litro": "l", "litros": "l",
     "t": "t", "tn": "t", "tonelada": "t", "toneladas": "t",
+}
+
+# Fallback para tipo_defecto: se aplica DESPUÉS del dict valores de Claude,
+# para cubrir variantes que no aparecieron en la muestra de 10 filas. Las
+# claves están en minúsculas y sin acentos — _map_stock normaliza el valor
+# original con _normalize_key antes de buscar aquí, así "GRIETA", "Grieta",
+# "grieta" y "Fisura" resuelven todas a "grieta".
+_TIPO_DEFECTO_FALLBACK: dict[str, str] = {
+    "porosidad": "porosidad", "poros": "porosidad",
+    "porosidad superficial": "porosidad", "poros superficiales": "porosidad",
+    "poros superf.": "porosidad",
+    "rugosidad": "rugosidad", "rugos. excesiva": "rugosidad",
+    "rugosidad superficial": "rugosidad", "rugosidad excesiva": "rugosidad",
+    "dimension": "dimension", "dimension fuera tol.": "dimension",
+    "dim. fuera": "dimension", "dim. mal": "dimension",
+    "dimension incorrecta": "dimension", "fura tolerancia": "dimension",
+    "fuera de tolerancia": "dimension",
+    "grieta": "grieta", "micro-grieta": "grieta", "microgrieta": "grieta",
+    "fisura": "grieta", "agrietamiento": "grieta",
+    "ok": "sin_defecto", "correcto": "sin_defecto", "pass": "sin_defecto",
+    "aceptado": "sin_defecto", "bien": "sin_defecto", "conforme": "sin_defecto",
+    "sin_defecto": "sin_defecto", "sin defecto": "sin_defecto",
 }
 
 
@@ -271,6 +304,10 @@ def apply_mapping(df: pd.DataFrame, mapping: MappingResult) -> tuple[pd.DataFram
                 if not isinstance(v, str) or v in ("None", "nan", ""):
                     return None
                 mapped = m.get(v.lower(), m.get(v, None))
+                # Si Claude no incluyó esta variante en su dict (no apareció en
+                # la muestra de 10 filas), probar el fallback case/acento-insensible.
+                if mapped is None and destino == "tipo_defecto":
+                    mapped = _TIPO_DEFECTO_FALLBACK.get(_normalize_key(v))
                 # El dict de Claude puede devolver el valor con mayúsculas
                 # (ej. "Uds", "Kg") tal y como apareció en el Excel; el enum
                 # canónico de stock_unidad es siempre en minúsculas.
@@ -292,6 +329,13 @@ def apply_mapping(df: pd.DataFrame, mapping: MappingResult) -> tuple[pd.DataFram
                     return None
                 return _STOCK_UNIDAD_FALLBACK.get(v.lower().strip(), None)
             result[col.origen] = result[col.origen].astype(str).str.strip().map(_map_unidad_fallback)
+        elif col.destino == "tipo_defecto":
+            # Claude no generó valores dict para esta columna — aplicar fallback igualmente
+            def _map_tipo_defecto_fallback(v):
+                if not isinstance(v, str) or v in ("None", "nan", ""):
+                    return None
+                return _TIPO_DEFECTO_FALLBACK.get(_normalize_key(v))
+            result[col.origen] = result[col.origen].astype(str).str.strip().map(_map_tipo_defecto_fallback)
 
     rename_map = {}
     for c in mapping.columnas:

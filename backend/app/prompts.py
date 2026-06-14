@@ -49,11 +49,15 @@ Para turno usa siempre: turno_a | turno_b | turno_c | turno_manana | turno_tarde
 - Cualquier valor que claramente NO sea un turno (nombre de persona, código de máquina, etc.) NO lo incluyas en el dict — quedará null, indicando dato incorrecto en la fuente.
 
 Para columnas de TIPO DE DEFECTO (tipo_defecto), normaliza siempre a estos valores estándar:
-- porosidad → para: porosidad, POROSIDAD, poros, porosidad superficial, Porosidad superficial
-- rugosidad → para: rugosidad, RUGOSIDAD, Rugosidad, Rugos. excesiva, rugosidad superficial, Rugosidad superficial, Rugosidad excesiva
-- dimension → para: Dimension fuera tol., DIM. FUERA, dim. mal, Dimensión incorrecta, fura tolerancia
-- grieta → para: Grieta, GRIETA, micro-grieta, fisura
-- sin_defecto → para: OK, ok, Correcto, PASS
+porosidad | rugosidad | dimension | grieta | sin_defecto | otro
+IMPORTANTE: incluye SIEMPRE todas estas entradas en el dict "valores" (case-insensitive),
+aunque no aparezcan en la muestra, porque pueden aparecer en filas fuera de la muestra:
+- porosidad → para: porosidad, POROSIDAD, Porosidad, poros, Poros superf., porosidad superficial, Porosidad superficial, poros superficiales
+- rugosidad → para: rugosidad, RUGOSIDAD, Rugosidad, Rugos. excesiva, rugosidad superficial, Rugosidad superficial, rugosidad excesiva, Rugosidad excesiva
+- dimension → para: dimension, dimensión, Dimension fuera tol., DIM. FUERA, dim. mal, Dimensión incorrecta, fura tolerancia, fuera de tolerancia
+- grieta → para: grieta, GRIETA, Grieta, micro-grieta, microgrieta, fisura, Fisura, FISURA, agrietamiento
+- sin_defecto → para: OK, ok, Correcto, CORRECTO, PASS, Aceptado, bien, conforme
+- otro → cualquier otro defecto no listado arriba
 
 Para resultado_inspeccion usa siempre: aprobado | rechazado | pendiente.
 - aprobado → para: OK, ok, PASS, Aceptado, Correcto

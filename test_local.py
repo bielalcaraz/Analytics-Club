@@ -383,6 +383,12 @@ def validar_calidad(df, anomalias=None, filas_excluidas=None):
             check("CTRL-507 resultado inferido → rechazado (qty_ko=22)",
                   val == "rechazado", val, "rechazado")
 
+        ctrl511 = df[df["id_inspeccion"] == "CTRL-511"]
+        if len(ctrl511) > 0 and "tipo_defecto" in df.columns:
+            val = ctrl511["tipo_defecto"].values[0]
+            check("CTRL-511 tipo_defecto 'GRIETA' → 'grieta'",
+                  val == "grieta", val, "grieta")
+
     check("columna tasa_rechazo_pct existe", "tasa_rechazo_pct" in df.columns)
 
     # Pie de página eliminado
