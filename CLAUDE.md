@@ -88,10 +88,18 @@ devuelve JSON; Python aplica las transformaciones de forma determinista.
    - `apply_mapping_with_warnings` (`transformer.py`): aplica el JSON de mapeo — rename, cast de
      tipos, limpieza (`quitar_pct`/`quitar_euro`/`quitar_unidad`/`strip`), `extraer_unidad` (separa
      valor numérico + unidad vía `extract_value_and_unit`, p.ej. "3,45€/kg" → `3.45` + `"€/kg"`),
-     normalización de valores categóricos (`col.valores` + fallback dicts para `estado_stock`/
-     `stock_unidad`), y `_normalize_text_columns` (**2ª llamada a Claude** vía `normalize_free_text`
-     para texto libre — las columnas de persona se saltan y usan `.str.title()` local). También
-     detecta duplicados.
+     normalización de valores categóricos vía `col.valores` (para columnas enum, un valor sin match
+     en `col.valores` se conserva tal cual para que `resolve_enum_columns` lo resuelva después), y
+     `_normalize_text_columns` (**2ª llamada a Claude** vía `normalize_free_text` para texto libre —
+     las columnas de persona se saltan y usan `.str.title()` local). También detecta duplicados.
+   - `resolve_enum_columns` (`transformer.py`): resolución en dos niveles para las columnas enum de
+     `CANONICAL_SCHEMAS[schema]["enums"]`. Nivel 1: diccionario persistido
+     `backend/app/data/enum_mappings.json`, comparado vía `_normalize_key` (minúsculas y sin
+     acentos). Nivel 2: los valores que el nivel 1 no resuelve se mandan en UNA llamada batched a
+     Claude (todas las columnas/valores nuevos juntos), que propone el canónico más adecuado; el
+     resultado se persiste en `enum_mappings.json` para que el siguiente Excel (de cualquier
+     cliente) ya lo resuelva en el nivel 1. Un valor que queda sin resolver (null) genera warning;
+     una columna enum con más de 50 valores únicos se salta (probable mapeo erróneo) y avisa.
    - `validate_and_standardize` (`schema_validator.py`) contra `CANONICAL_SCHEMAS[schema_detectado]`:
      si falta una columna **requerida** lanza `SchemaValidationError` → `/confirm` aborta con
      `HTTPException(422)`. Si pasa, rellena columnas opcionales ausentes con `null`, valida enums
@@ -102,7 +110,8 @@ devuelve JSON; Python aplica las transformaciones de forma determinista.
      `dias_sin_movimiento`...). Solo rellena nulos o añade columnas nuevas, nunca sobreescribe un
      valor que venga del Excel. Las columnas tocadas se devuelven como `columnas_calculadas`.
    - Construye el warning de "valores no reconocidos" comparando los valores originales contra
-     `col.valores` (+ fallback de `estado_stock`).
+     `col.valores`, para columnas categóricas no-enum (ej. `linea_produccion`) — las columnas enum
+     ya las cubre `resolve_enum_columns`.
    - `detect_person_groups` (**3ª llamada a Claude**, `text_normalizer.py`): para columnas de
      persona (inspector, operario, técnico...) con ≥2 valores únicos, detecta posibles duplicados
      ("Pedro G." / "P.Garcia") para revisión manual opcional.
@@ -126,12 +135,14 @@ etc.). Este dict es la fuente de verdad para: validación de columnas requeridas
 warnings de enum, `enrich()` y `compute_stats` (las columnas categóricas analizadas para
 anomalías son las que tienen `enums` definidos aquí).
 
-### Patrón de fallback dicts (`transformer.py`)
+### Diccionario persistido de enums (`backend/app/data/enum_mappings.json`)
 
-`_ESTADO_STOCK_FALLBACK` y `_STOCK_UNIDAD_FALLBACK` son diccionarios de normalización
-hardcodeados que se fusionan con el `col.valores` que devuelve Claude (los valores de Claude
-tienen prioridad vía `merged.update(...)`), para cubrir valores que no aparecían en la muestra
-de 10 filas que Claude vio.
+Base de conocimiento de equivalencias para las columnas enum de `CANONICAL_SCHEMAS` (p.ej.
+"crítico"/"bien"/"hold" → `estado_stock`, "kgs"/"litros"/"uds." → `stock_unidad`,
+"agrietamiento"/"fisura" → `tipo_defecto`...), indexada por columna destino y `_normalize_key`
+(minúsculas, sin acentos). Crece con el tiempo: `resolve_enum_columns` (`transformer.py`) añade
+nuevas entradas cada vez que Claude resuelve un valor que no aparecía en la muestra de 10 filas
+ni en el diccionario.
 
 ## Estructura de archivos
 
@@ -152,6 +163,7 @@ dataplant/
 │       ├── api/upload.py         ← /api/upload, /api/confirm, /api/review-persons, /api/health
 │       ├── models/mapping.py     ← schemas Pydantic (ColumnMapping, MappingResult, requests/responses)
 │       ├── schemas/canonical.py  ← CANONICAL_SCHEMAS (required/optional/enums por esquema)
+│       ├── data/enum_mappings.json ← diccionario persistido de equivalencias enum (nivel 1)
 │       └── services/
 │           ├── excel_reader.py      ← lectura segura, limpieza filas estructurales, ficheros temp
 │           ├── claude_mapper.py     ← 1ª llamada a Claude: mapeo de columnas

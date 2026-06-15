@@ -13,7 +13,7 @@ load_dotenv(Path(__file__).parent / "backend" / ".env")
 
 from app.services.excel_reader import read_excel_safe, extract_sample, clean_structural_rows
 from app.services.claude_mapper import map_columns_with_claude
-from app.services.transformer import apply_mapping_with_warnings, detect_problematic_rows, _PERSON_COLS
+from app.services.transformer import apply_mapping_with_warnings, detect_problematic_rows, resolve_enum_columns, _PERSON_COLS
 from app.services.text_normalizer import detect_person_groups
 from app.services.schema_validator import validate_and_standardize, SchemaValidationError
 from app.services.enricher import enrich
@@ -178,6 +178,14 @@ if st.session_state.mapping is not None:
                                 df_limpio, st.session_state.mapping
                             )
                         )
+
+                        # Resolución de enums en dos niveles: diccionario persistido
+                        # (enum_mappings.json) + Claude para valores nuevos
+                        enum_resultado = resolve_enum_columns(
+                            df_result, st.session_state.mapping,
+                            st.session_state.mapping.schema_detectado
+                        )
+                        warnings = warnings + enum_resultado["advertencias"]
 
                         # Validación de esquema canónico + enriquecimiento
                         # (columnas derivadas como tiempo_parada_horas,

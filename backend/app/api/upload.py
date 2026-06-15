@@ -16,11 +16,12 @@ from app.services.transformer import (
     apply_mapping_with_warnings,
     dataframe_to_json,
     detect_problematic_rows,
+    resolve_enum_columns,
     _PERSON_COLS,
-    _ESTADO_STOCK_FALLBACK,
 )
 from app.services.text_normalizer import detect_person_groups
 from app.services.schema_validator import validate_and_standardize, SchemaValidationError
+from app.schemas.canonical import CANONICAL_SCHEMAS
 from app.services.enricher import enrich
 from app.services.anomaly_detector import compute_stats, detect_anomalies_with_claude
 
@@ -100,6 +101,13 @@ async def confirm_mapping(body: ConfirmRequest):
             apply_mapping_with_warnings(df_limpio, body.mapping)
         )
 
+        # Resolución de enums en dos niveles: diccionario persistido
+        # (enum_mappings.json) + Claude para valores nuevos no vistos antes.
+        enum_resultado = resolve_enum_columns(
+            df_normalizado, body.mapping, body.mapping.schema_detectado
+        )
+        advertencias.extend(enum_resultado["advertencias"])
+
         # Validación final de esquema canónico: garantiza columnas estándar
         # para que los dashboards funcionen igual independientemente de la empresa
         try:
@@ -126,20 +134,20 @@ async def confirm_mapping(body: ConfirmRequest):
                     columnas_calculadas.append(col)
 
         # Avisar de valores de origen no reconocidos en columnas categóricas
-        # (ej: turno = "Juan" -> queda null en vez de inventar un turno)
+        # (ej: turno = "Juan" -> queda null en vez de inventar un turno).
+        # Las columnas enum del esquema canónico ya las cubre resolve_enum_columns.
+        enums_schema = CANONICAL_SCHEMAS.get(body.mapping.schema_detectado, {}).get("enums", {})
         partes_no_reconocidos = []
         total_no_reconocidos = 0
         for col in body.mapping.columnas:
             if not col.valores or col.tipo == "boolean":
                 continue
+            if col.destino in enums_schema:
+                continue
             if col.origen not in df_limpio.columns:
                 continue
 
             mapping_dict = dict(col.valores)
-            if col.destino == "estado_stock":
-                merged = dict(_ESTADO_STOCK_FALLBACK)
-                merged.update({k: v for k, v in col.valores.items() if v is not None})
-                mapping_dict = merged
 
             def _reconocido(v, m=mapping_dict):
                 return m.get(v.lower()) is not None or m.get(v) is not None

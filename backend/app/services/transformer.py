@@ -3,6 +3,7 @@ import json
 import unicodedata
 import anthropic
 import pandas as pd
+from pathlib import Path
 from app.models.mapping import MappingResult, ColumnMapping
 from app.schemas.canonical import CANONICAL_SCHEMAS
 from app.services.text_normalizer import normalize_free_text
@@ -33,60 +34,29 @@ def _strip_accents(s: str) -> str:
 
 def _normalize_key(v: str) -> str:
     """minúsculas + sin acentos + sin espacios sobrantes, para comparar contra
-    diccionarios de equivalencias case-insensitive (ej. _TIPO_DEFECTO_FALLBACK)."""
+    diccionarios de equivalencias case-insensitive (ej. enum_mappings.json)."""
     return _strip_accents(v).lower().strip()
 
-# Fallback para estado_stock: se aplica DESPUÉS del dict valores de Claude,
-# para cubrir valores que no aparecieron en la muestra de 10 filas.
-_ESTADO_STOCK_FALLBACK: dict[str, str] = {
-    "ok": "ok", "correcto": "ok", "normal": "ok", "bien": "ok", "disponible": "ok",
-    "bajo": "bajo", "bajo stock": "bajo", "poco stock": "bajo", "insuficiente": "bajo",
-    "critico": "critico", "crítico": "critico", "rojo": "critico",
-    "exceso": "exceso", "exceso stock": "exceso", "sobrestock": "exceso",
-    "exceso de stock": "exceso", "sobreabastecimiento": "exceso",
-    "bloqueado": "bloqueado", "retenido": "bloqueado", "inmovilizado": "bloqueado",
-    "cuarentena": "en_cuarentena", "en cuarentena": "en_cuarentena",
-    "qc hold": "en_cuarentena", "hold": "en_cuarentena",
-}
+# Diccionario persistido de equivalencias para columnas enum del esquema canónico
+# (estado_stock, tipo_defecto, turno, ...). Se compara contra _normalize_key(valor)
+# (minúsculas + sin acentos). Es la base de conocimiento de nivel 1 de
+# resolve_enum_columns — crece con el tiempo a medida que Claude resuelve valores
+# nuevos (nivel 2) y los persiste aquí para el siguiente Excel de cualquier cliente.
+_ENUM_MAPPINGS_PATH = Path(__file__).resolve().parent.parent / "data" / "enum_mappings.json"
 
-# Fallback para stock_unidad: se aplica DESPUÉS del dict valores de Claude,
-# para cubrir variantes de unidad que no aparecieron en la muestra de 10 filas.
-# Las claves van en minúsculas porque _map_stock/_map_unidad_fallback hacen
-# v.lower() antes de buscar — así "Kg", "KG", "kg" o "Uds.", "UDS", "uds"
-# resuelven todas a la misma clave.
-_STOCK_UNIDAD_FALLBACK: dict[str, str] = {
-    "kg": "kg", "kgs": "kg", "kilo": "kg", "kilos": "kg",
-    "kilogramo": "kg", "kilogramos": "kg",
-    "uds": "uds", "uds.": "uds", "ud": "uds", "u": "uds", "unidad": "uds", "unidades": "uds",
-    "pcs": "uds", "pz": "uds", "pza": "uds", "pzas": "uds",
-    "m": "m", "metro": "m", "metros": "m",
-    "m2": "m2", "m²": "m2", "metro2": "m2", "metros2": "m2",
-    "m3": "m3", "m³": "m3", "metro3": "m3", "metros3": "m3",
-    "l": "l", "lt": "l", "lts": "l", "litro": "l", "litros": "l",
-    "t": "t", "tn": "t", "tonelada": "t", "toneladas": "t",
-}
 
-# Fallback para tipo_defecto: se aplica DESPUÉS del dict valores de Claude,
-# para cubrir variantes que no aparecieron en la muestra de 10 filas. Las
-# claves están en minúsculas y sin acentos — _map_stock normaliza el valor
-# original con _normalize_key antes de buscar aquí, así "GRIETA", "Grieta",
-# "grieta" y "Fisura" resuelven todas a "grieta".
-_TIPO_DEFECTO_FALLBACK: dict[str, str] = {
-    "porosidad": "porosidad", "poros": "porosidad",
-    "porosidad superficial": "porosidad", "poros superficiales": "porosidad",
-    "poros superf.": "porosidad",
-    "rugosidad": "rugosidad", "rugos. excesiva": "rugosidad",
-    "rugosidad superficial": "rugosidad", "rugosidad excesiva": "rugosidad",
-    "dimension": "dimension", "dimension fuera tol.": "dimension",
-    "dim. fuera": "dimension", "dim. mal": "dimension",
-    "dimension incorrecta": "dimension", "fura tolerancia": "dimension",
-    "fuera de tolerancia": "dimension",
-    "grieta": "grieta", "micro-grieta": "grieta", "microgrieta": "grieta",
-    "fisura": "grieta", "agrietamiento": "grieta",
-    "ok": "sin_defecto", "correcto": "sin_defecto", "pass": "sin_defecto",
-    "aceptado": "sin_defecto", "bien": "sin_defecto", "conforme": "sin_defecto",
-    "sin_defecto": "sin_defecto", "sin defecto": "sin_defecto",
-}
+def _load_enum_mappings() -> dict[str, dict[str, str | None]]:
+    try:
+        with open(_ENUM_MAPPINGS_PATH, encoding="utf-8") as f:
+            return json.load(f)
+    except (FileNotFoundError, json.JSONDecodeError):
+        return {}
+
+
+def _save_enum_mappings(enum_mappings: dict[str, dict[str, str | None]]) -> None:
+    _ENUM_MAPPINGS_PATH.parent.mkdir(parents=True, exist_ok=True)
+    with open(_ENUM_MAPPINGS_PATH, "w", encoding="utf-8") as f:
+        json.dump(enum_mappings, f, ensure_ascii=False, indent=2, sort_keys=True)
 
 
 def extract_value_and_unit(val) -> dict:
@@ -267,6 +237,7 @@ def detect_problematic_rows(
 
 def apply_mapping(df: pd.DataFrame, mapping: MappingResult) -> tuple[pd.DataFrame, list[str]]:
     result = df.copy()
+    enum_destinos = set(CANONICAL_SCHEMAS.get(mapping.schema_detectado, {}).get("enums", {}))
 
     for col in mapping.columnas:
         if col.origen not in result.columns:
@@ -286,28 +257,17 @@ def apply_mapping(df: pd.DataFrame, mapping: MappingResult) -> tuple[pd.DataFram
         result[col.origen] = _convert_type(result[col.origen], col)
 
         if col.valores and col.tipo != "boolean":
-            # Para estado_stock / stock_unidad, enriquecer el dict de Claude con
-            # el fallback canónico. Así los valores fuera de la muestra (ej:
-            # "exceso stock" en fila 23, "litros" en fila 11) quedan cubiertos
-            # aunque Claude no los haya visto.
             mapping_dict = col.valores
-            if col.destino == "estado_stock":
-                # fallback tiene menor prioridad: Claude manda si tiene la clave
-                merged = {k: v for k, v in _ESTADO_STOCK_FALLBACK.items()}
-                merged.update({k: v for k, v in col.valores.items() if v is not None})
-                mapping_dict = merged
-            elif col.destino == "stock_unidad":
-                merged = {k: v for k, v in _STOCK_UNIDAD_FALLBACK.items()}
-                merged.update({k: v for k, v in col.valores.items() if v is not None})
-                mapping_dict = merged
             def _map_stock(v, m=mapping_dict, destino=col.destino):
                 if not isinstance(v, str) or v in ("None", "nan", ""):
                     return None
                 mapped = m.get(v.lower(), m.get(v, None))
-                # Si Claude no incluyó esta variante en su dict (no apareció en
-                # la muestra de 10 filas), probar el fallback case/acento-insensible.
-                if mapped is None and destino == "tipo_defecto":
-                    mapped = _TIPO_DEFECTO_FALLBACK.get(_normalize_key(v))
+                if mapped is None and destino in enum_destinos:
+                    # Variante fuera del dict de Claude (no apareció en la muestra
+                    # de 10 filas): se conserva el valor original para que
+                    # resolve_enum_columns lo resuelva (diccionario persistido o
+                    # Claude), en vez de perderlo como null.
+                    return v
                 # El dict de Claude puede devolver el valor con mayúsculas
                 # (ej. "Uds", "Kg") tal y como apareció en el Excel; el enum
                 # canónico de stock_unidad es siempre en minúsculas.
@@ -315,27 +275,6 @@ def apply_mapping(df: pd.DataFrame, mapping: MappingResult) -> tuple[pd.DataFram
                     return mapped.lower()
                 return mapped
             result[col.origen] = result[col.origen].astype(str).str.strip().map(_map_stock)
-        elif col.destino == "estado_stock":
-            # Claude no generó valores dict para esta columna — aplicar fallback igualmente
-            def _map_stock_fallback(v):
-                if not isinstance(v, str) or v in ("None", "nan", ""):
-                    return None
-                return _ESTADO_STOCK_FALLBACK.get(v.lower().strip(), None)
-            result[col.origen] = result[col.origen].astype(str).str.strip().map(_map_stock_fallback)
-        elif col.destino == "stock_unidad":
-            # Claude no generó valores dict para esta columna — aplicar fallback igualmente
-            def _map_unidad_fallback(v):
-                if not isinstance(v, str) or v in ("None", "nan", ""):
-                    return None
-                return _STOCK_UNIDAD_FALLBACK.get(v.lower().strip(), None)
-            result[col.origen] = result[col.origen].astype(str).str.strip().map(_map_unidad_fallback)
-        elif col.destino == "tipo_defecto":
-            # Claude no generó valores dict para esta columna — aplicar fallback igualmente
-            def _map_tipo_defecto_fallback(v):
-                if not isinstance(v, str) or v in ("None", "nan", ""):
-                    return None
-                return _TIPO_DEFECTO_FALLBACK.get(_normalize_key(v))
-            result[col.origen] = result[col.origen].astype(str).str.strip().map(_map_tipo_defecto_fallback)
 
     rename_map = {}
     for c in mapping.columnas:
@@ -401,6 +340,143 @@ def apply_mapping_with_warnings(
     posibles_duplicados = _detect_similar_refs(result, mapping)
 
     return result, warnings, normalizaciones, posibles_duplicados
+
+
+_SYSTEM_PROMPT_ENUM_RESOLVER = """\
+Recibes valores nuevos encontrados en columnas enum de datos industriales del \
+metal, junto con los valores canónicos permitidos para cada columna. Mapea \
+cada valor nuevo al canónico más adecuado. Si ninguno aplica y 'otro' está \
+permitido, usa 'otro'. Si 'otro' no está permitido y no hay match claro, \
+devuelve null.
+
+Responde ÚNICAMENTE un JSON válido con esta forma exacta:
+{"columna": {"valor_nuevo": "canonico_o_null"}}
+Sin texto adicional, solo JSON.\
+"""
+
+
+def _resolve_enum_values_with_claude(
+    no_resueltos: dict[str, list[str]], enums_schema: dict[str, list[str]]
+) -> dict[str, dict[str, str | None]]:
+    """
+    Llamada batched a Claude: por cada columna con valores nuevos, envía los
+    valores canónicos permitidos y los valores nuevos a mapear.
+    Devuelve {columna: {valor_nuevo: canonico_o_null}}, o {} si falla.
+    """
+    try:
+        client = anthropic.Anthropic()
+        payload = {
+            col: {
+                "valores_canonicos": enums_schema.get(col, []),
+                "valores_nuevos": valores,
+            }
+            for col, valores in no_resueltos.items()
+        }
+        response = client.messages.create(
+            model="claude-sonnet-4-6",
+            max_tokens=1024,
+            system=_SYSTEM_PROMPT_ENUM_RESOLVER,
+            messages=[{
+                "role": "user",
+                "content": json.dumps(payload, ensure_ascii=False),
+            }],
+        )
+        raw = response.content[0].text.strip()
+        if raw.startswith("```"):
+            raw = raw.split("```")[1]
+            if raw.startswith("json"):
+                raw = raw[4:]
+        data = json.loads(raw)
+        return data if isinstance(data, dict) else {}
+    except Exception:
+        return {}
+
+
+# Si una columna marcada como enum tiene más valores únicos que esto, probablemente
+# Claude mapeó la columna equivocada al destino enum — no se intenta resolver.
+_MAX_ENUM_UNIQUE_VALUES = 50
+
+
+def resolve_enum_columns(df: pd.DataFrame, mapping: MappingResult, schema: str) -> dict:
+    """
+    Resolución en dos niveles para las columnas enum del esquema canónico:
+
+    - Nivel 1: diccionario persistido (enum_mappings.json), comparado vía
+      _normalize_key (minúsculas + sin acentos) — es la base de conocimiento
+      que crece con el tiempo.
+    - Nivel 2: para los valores que el nivel 1 no resuelve, UNA única llamada
+      batched a Claude que propone el canónico más adecuado para todas las
+      columnas a la vez; el resultado se persiste en enum_mappings.json para
+      que el siguiente Excel (de cualquier cliente) ya lo resuelva en el
+      nivel 1.
+
+    Modifica `df` in-place (columnas destino) y devuelve {"advertencias": [...]}.
+    """
+    advertencias: list[str] = []
+    enums_schema = CANONICAL_SCHEMAS.get(schema, {}).get("enums", {})
+    enum_mappings = _load_enum_mappings()
+
+    columnas_enum = [
+        col for col in mapping.columnas
+        if col.destino in enums_schema and col.destino in df.columns
+    ]
+
+    no_resueltos: dict[str, list[str]] = {}
+    valores_por_columna: dict[str, list] = {}
+
+    for col in columnas_enum:
+        destino = col.destino
+        valores_unicos = [
+            v for v in df[destino].dropna().unique().tolist()
+            if str(v) not in ("", "nan", "None")
+        ]
+        if not valores_unicos:
+            continue
+
+        if len(valores_unicos) > _MAX_ENUM_UNIQUE_VALUES:
+            advertencias.append(
+                f"Columna '{destino}' tiene {len(valores_unicos)} valores únicos - "
+                f"revisar si el mapeo a '{destino}' es correcto"
+            )
+            continue
+
+        valores_por_columna[destino] = valores_unicos
+        mapeo_destino = enum_mappings.get(destino, {})
+        pendientes = [v for v in valores_unicos if _normalize_key(str(v)) not in mapeo_destino]
+        if pendientes:
+            no_resueltos[destino] = [str(v) for v in pendientes]
+
+    if no_resueltos:
+        resoluciones = _resolve_enum_values_with_claude(no_resueltos, enums_schema)
+        for destino, valores in resoluciones.items():
+            if not isinstance(valores, dict):
+                continue
+            canonicos_validos = set(enums_schema.get(destino, []))
+            enum_mappings.setdefault(destino, {})
+            for valor_nuevo, canonico in valores.items():
+                if canonico is not None and canonico not in canonicos_validos:
+                    canonico = None
+                enum_mappings[destino][_normalize_key(str(valor_nuevo))] = canonico
+        if resoluciones:
+            _save_enum_mappings(enum_mappings)
+
+    # Aplicar el mapeo final (nivel 1 + nivel 2 recién persistido) — .apply()
+    # sobre pandas, coste cero, igual con 20 o 50.000 filas.
+    for destino, valores_unicos in valores_por_columna.items():
+        mapeo_destino = enum_mappings.get(destino, {})
+
+        def _resolver(v, m=mapeo_destino):
+            return m.get(_normalize_key(str(v)), v) if pd.notna(v) else v
+
+        nuevos = df[destino].apply(_resolver)
+        for original, nuevo in zip(df[destino], nuevos):
+            if pd.notna(original) and nuevo is None:
+                advertencias.append(
+                    f"Valor '{original}' en columna '{destino}' no se pudo normalizar - revisar"
+                )
+        df[destino] = nuevos
+
+    return {"advertencias": advertencias}
 
 
 _SYSTEM_PROMPT_DUPDETECT = """\

@@ -57,7 +57,10 @@ def separador(titulo):
 try:
     from app.services.excel_reader import read_excel_safe, extract_sample, clean_structural_rows
     from app.services.claude_mapper import map_columns_with_claude
-    from app.services.transformer import apply_mapping, dataframe_to_json, detect_problematic_rows
+    from app.services.transformer import (
+        apply_mapping, dataframe_to_json, detect_problematic_rows,
+        resolve_enum_columns, _load_enum_mappings, _normalize_key,
+    )
     from app.services.enricher import enrich
     from app.services.schema_validator import validate_and_standardize
     from app.services.anomaly_detector import compute_stats, detect_anomalies_with_claude
@@ -122,6 +125,15 @@ def procesar_hoja(nombre_hoja, schema_esperado):
     except Exception as e:
         print(f"  {FAIL} Error en transformer: {e}")
         return None
+
+    # 5b. Resolución de enums en dos niveles (diccionario persistido + Claude)
+    try:
+        enum_resultado = resolve_enum_columns(df_norm, mapping, mapping.schema_detectado)
+        print(f"  {OK} Resolución de enums aplicada")
+        for adv in enum_resultado["advertencias"]:
+            warn(adv)
+    except Exception as e:
+        warn(f"Resolución de enums falló: {e}")
 
     # 6. Enriquecer
     try:
@@ -309,6 +321,13 @@ def validar_mantenimiento(df, anomalias=None, filas_excluidas=None):
             check("AV-107 resuelta = no", resuelta == "no", resuelta, "no")
             check("AV-107 tiempo_parada nulo", pd.isna(tiempo))
 
+    if "id_averia" in df.columns and "prioridad" in df.columns:
+        av111 = df[df["id_averia"] == "AV-111"]
+        if len(av111) > 0:
+            val = av111["prioridad"].values[0]
+            check("AV-111 'URGENTE' (valor nuevo, resuelto vía dos niveles) → 'alta'",
+                  val == "alta", val, "alta")
+
 
 def validar_inventario(df, anomalias=None, filas_excluidas=None):
     print(f"\n  {BOLD}Validaciones inventario:{RESET}")
@@ -331,6 +350,12 @@ def validar_inventario(df, anomalias=None, filas_excluidas=None):
         if len(mat009) > 0:
             val = mat009["estado_stock"].values[0]
             check("MAT-009 'exceso stock' → 'exceso'", val == "exceso", val, "exceso")
+
+        mat013 = df[df["codigo_articulo"] == "MAT-013"]
+        if len(mat013) > 0:
+            val = mat013["estado_stock"].values[0]
+            check("MAT-013 'AGOTADO' (valor nuevo, resuelto vía dos niveles) → 'critico'",
+                  val == "critico", val, "critico")
 
     check("columna precio_coste_unidad existe", "precio_coste_unidad" in df.columns)
     check("columna valor_stock_total existe", "valor_stock_total" in df.columns)
@@ -389,6 +414,12 @@ def validar_calidad(df, anomalias=None, filas_excluidas=None):
             check("CTRL-511 tipo_defecto 'GRIETA' → 'grieta'",
                   val == "grieta", val, "grieta")
 
+        ctrl516 = df[df["id_inspeccion"] == "CTRL-516"]
+        if len(ctrl516) > 0 and "tipo_defecto" in df.columns:
+            val = ctrl516["tipo_defecto"].values[0]
+            check("CTRL-516 tipo_defecto 'ABOLLADURA' (valor nuevo, resuelto vía dos niveles) → 'otro'",
+                  val == "otro", val, "otro")
+
     check("columna tasa_rechazo_pct existe", "tasa_rechazo_pct" in df.columns)
 
     # Pie de página eliminado
@@ -412,6 +443,20 @@ for nombre_hoja, schema_esperado, validar_fn in hojas:
         df, anomalias, filas_excluidas = resultado
         validar_comunes(df, schema_esperado)
         validar_fn(df, anomalias, filas_excluidas)
+
+# ── PERSISTENCIA DEL DICCIONARIO DE ENUMS (NIVEL 1) ────────────────
+separador("Diccionario persistido de enums (enum_mappings.json)")
+enum_mappings = _load_enum_mappings()
+for columna, valor_excel, canonico_esperado in [
+    ("estado_stock", "AGOTADO", "critico"),
+    ("prioridad", "URGENTE", "alta"),
+    ("tipo_defecto", "ABOLLADURA", "otro"),
+]:
+    clave = _normalize_key(valor_excel)
+    resuelto = enum_mappings.get(columna, {}).get(clave)
+    check(f"enum_mappings.json['{columna}']['{clave}'] == '{canonico_esperado}' "
+          f"(persistido por resolve_enum_columns, nivel 2 → nivel 1)",
+          resuelto == canonico_esperado, resuelto, canonico_esperado)
 
 # ── RESUMEN FINAL ───────────────────────────────────────────────────
 separador("RESUMEN")
