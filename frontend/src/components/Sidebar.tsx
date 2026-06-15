@@ -8,11 +8,12 @@ type NavItem = {
   label: string;
   icon: IconName;
   view: AppView;
+  activeView?: AppView;
 };
 
 const PRINCIPAL: NavItem[] = [
-  { label: "Inicio", icon: "grid", view: "home" },
-  { label: "Subir datos", icon: "upload", view: "subir" },
+  { label: "Inicio", icon: "grid", view: "home", activeView: "home" },
+  { label: "Subir datos", icon: "upload", view: "subir", activeView: "subir" },
   { label: "Dashboards", icon: "chart", view: "home" },
 ];
 
@@ -45,14 +46,14 @@ export default function Sidebar({ view, onNavigate }: Props) {
           Principal
         </div>
         {PRINCIPAL.map((item) => (
-          <NavButton key={item.label} item={item} active={view === item.view} onClick={() => onNavigate(item.view)} />
+          <NavButton key={item.label} item={item} active={view === item.activeView} onClick={() => onNavigate(item.view)} />
         ))}
 
         <div className="text-[11px] font-medium uppercase tracking-wider text-text-3 px-2.5 mt-4 mb-1.5">
           Datos
         </div>
         {DATOS.map((item) => (
-          <NavButton key={item.label} item={item} active={view === item.view} onClick={() => onNavigate(item.view)} />
+          <NavButton key={item.label} item={item} active={view === item.activeView} onClick={() => onNavigate(item.view)} />
         ))}
         <NavButton item={{ label: "Configuración", icon: "settings", view: "home" }} active={false} disabled />
       </nav>
