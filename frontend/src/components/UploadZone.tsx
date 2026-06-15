@@ -1,5 +1,7 @@
 "use client";
 import { useState, useRef, DragEvent, ChangeEvent } from "react";
+import Icon from "./Icon";
+import Topbar from "./Topbar";
 
 type Props = {
   onUpload: (file: File) => void;
@@ -31,44 +33,74 @@ export default function UploadZone({ onUpload, loading }: Props) {
   };
 
   return (
-    <div
-      onClick={() => !loading && inputRef.current?.click()}
-      onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
-      onDragLeave={() => setDragging(false)}
-      onDrop={onDrop}
-      className={`border-2 border-dashed rounded-xl p-16 text-center cursor-pointer transition-colors ${
-        dragging ? "border-gray-900 bg-gray-50" :
-        loading ? "border-gray-200 bg-gray-50 cursor-not-allowed" :
-        "border-gray-300 hover:border-gray-400 hover:bg-gray-50"
-      }`}
-    >
-      <input
-        ref={inputRef}
-        type="file"
-        accept=".xlsx,.xls"
-        className="hidden"
-        onChange={onChange}
-        disabled={loading}
-      />
+    <>
+      <Topbar title="Subir datos" />
+      <div className="p-8">
+      <div className="text-center max-w-[560px] mx-auto mt-10">
+      <h2 className="text-[22px] font-semibold tracking-tight mb-1.5">Sube tu Excel</h2>
+      <p className="text-text-2 text-sm mb-7">
+        La IA detectará las columnas y normalizará los datos automáticamente. Tú solo revisas y confirmas.
+      </p>
 
-      {loading ? (
-        <div>
-          <div className="w-10 h-10 border-2 border-gray-900 border-t-transparent rounded-full animate-spin mx-auto mb-4" />
-          <p className="text-gray-600 font-medium">Analizando con IA...</p>
-          <p className="text-gray-400 text-sm mt-1">Claude está mapeando las columnas</p>
-        </div>
-      ) : (
-        <div>
-          <div className="w-12 h-12 bg-gray-100 rounded-xl flex items-center justify-center mx-auto mb-4">
-            <svg className="w-6 h-6 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5} d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
-            </svg>
+      <div
+        onClick={() => !loading && inputRef.current?.click()}
+        onDragOver={(e) => { e.preventDefault(); setDragging(true); }}
+        onDragLeave={() => setDragging(false)}
+        onDrop={onDrop}
+        className={`border-[1.5px] border-dashed rounded-lg bg-surface py-14 px-8 text-center transition-all ${
+          loading ? "border-border-strong cursor-not-allowed" :
+          dragging ? "border-accent bg-accent-soft cursor-pointer" :
+          "border-border-strong hover:border-accent hover:bg-accent-soft cursor-pointer"
+        }`}
+      >
+        <input
+          ref={inputRef}
+          type="file"
+          accept=".xlsx,.xls"
+          className="hidden"
+          onChange={onChange}
+          disabled={loading}
+        />
+
+        {loading ? (
+          <div>
+            <div className="w-[52px] h-[52px] rounded-[12px] bg-accent-soft text-accent-text flex items-center justify-center mx-auto mb-4">
+              <div className="w-6 h-6 border-2 border-accent-text border-t-transparent rounded-full animate-spin" />
+            </div>
+            <h3 className="text-[15px] font-semibold mb-1">Analizando con IA…</h3>
+            <p className="text-[13px] text-text-3">Claude está mapeando las columnas</p>
           </div>
-          <p className="text-gray-700 font-medium mb-1">Arrastra tu Excel aquí</p>
-          <p className="text-gray-400 text-sm">o haz clic para seleccionar</p>
-          <p className="text-gray-300 text-xs mt-3">.xlsx · .xls · máx. 20 MB</p>
-        </div>
-      )}
+        ) : (
+          <div>
+            <div className="w-[52px] h-[52px] rounded-[12px] bg-accent-soft text-accent-text flex items-center justify-center mx-auto mb-4">
+              <Icon name="cloud-upload" className="w-[26px] h-[26px]" strokeWidth={1.6} />
+            </div>
+            <h3 className="text-[15px] font-semibold mb-1">Arrastra tu archivo aquí</h3>
+            <p className="text-[13px] text-text-3">o haz clic para seleccionar · .xlsx · .xls · máx. 20 MB</p>
+          </div>
+        )}
+      </div>
+
+      <div className="flex gap-2 justify-center mt-8">
+        <Step num={1} label="Subir" />
+        <span className="text-text-3">→</span>
+        <Step num={2} label="Revisar mapeo" />
+        <span className="text-text-3">→</span>
+        <Step num={3} label="Datos listos" />
+      </div>
+      </div>
+      </div>
+    </>
+  );
+}
+
+function Step({ num, label }: { num: number; label: string }) {
+  return (
+    <div className="flex items-center gap-2 text-xs text-text-3">
+      <span className="w-5 h-5 rounded-full bg-surface-2 text-text-2 text-[11px] font-semibold flex items-center justify-center">
+        {num}
+      </span>
+      {label}
     </div>
   );
 }

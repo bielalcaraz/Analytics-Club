@@ -1,5 +1,7 @@
 "use client";
 import { useState, useCallback } from "react";
+import Sidebar, { AppView } from "@/components/Sidebar";
+import DashboardHome from "@/components/DashboardHome";
 import UploadZone from "@/components/UploadZone";
 import MappingReview from "@/components/MappingReview";
 import PersonReview from "@/components/PersonReview";
@@ -69,7 +71,9 @@ export type NormalizedData = {
 type Step = "upload" | "review" | "person-review" | "result";
 
 export default function Home() {
+  const [view, setView] = useState<AppView>("home");
   const [step, setStep] = useState<Step>("upload");
+  const [fileName, setFileName] = useState<string | null>(null);
   const [uploadData, setUploadData] = useState<UploadResponse | null>(null);
   const [normalizedData, setNormalizedData] = useState<NormalizedData | null>(null);
   const [loading, setLoading] = useState(false);
@@ -90,6 +94,7 @@ export default function Home() {
       }
       const data: UploadResponse = await res.json();
       setUploadData(data);
+      setFileName(file.name);
       setStep("review");
     } catch (e: unknown) {
       setError(e instanceof Error ? e.message : "Error desconocido");
@@ -165,80 +170,60 @@ export default function Home() {
     }
   }, [normalizedData]);
 
-  const handleReset = () => {
+  const handleReset = useCallback(() => {
     setStep("upload");
     setUploadData(null);
     setNormalizedData(null);
+    setFileName(null);
     setError(null);
-  };
+  }, []);
 
-  // Map internal steps to the 3 visual steps
-  const visualStep = step === "result" ? "result" : step === "upload" ? "upload" : "review";
-  const visualSteps = ["upload", "review", "result"] as const;
-  const visualLabels = ["Subir Excel", "Revisar mapeo", "Datos normalizados"];
+  const handleNavigateUpload = useCallback(() => {
+    setView("subir");
+  }, []);
+
+  const handleNavigateHome = useCallback(() => {
+    handleReset();
+    setView("home");
+  }, [handleReset]);
 
   return (
-    <main className="max-w-5xl mx-auto px-4 py-10">
-      {/* Header */}
-      <div className="mb-10">
-        <h1 className="text-2xl font-semibold text-gray-900">Dataplant</h1>
-        <p className="text-gray-500 text-sm mt-1">
-          Sube tu Excel y la IA detectará y normalizará las columnas automáticamente
-        </p>
+    <div className="flex">
+      <Sidebar view={view} onNavigate={setView} />
+      <div className="ml-[240px] flex-1 min-h-screen">
+        {error && (
+          <div className="m-8 mb-0 bg-danger-bg border border-danger-border text-danger-text text-sm px-4 py-3 rounded">
+            {error}
+          </div>
+        )}
+
+        {view === "home" && <DashboardHome onNavigateUpload={handleNavigateUpload} />}
+
+        {view === "subir" && (
+          <>
+            {step === "upload" && <UploadZone onUpload={handleUpload} loading={loading} />}
+            {step === "review" && uploadData && (
+              <MappingReview
+                uploadData={uploadData}
+                fileName={fileName ?? undefined}
+                onConfirm={handleConfirm}
+                onBack={handleReset}
+                loading={loading}
+              />
+            )}
+            {step === "person-review" && normalizedData?.grupos_personas && (
+              <PersonReview
+                grupos={normalizedData.grupos_personas}
+                onConfirm={handlePersonReview}
+                loading={loading}
+              />
+            )}
+            {step === "result" && normalizedData && (
+              <NormalizedTable data={normalizedData} onReset={handleReset} onNavigateHome={handleNavigateHome} />
+            )}
+          </>
+        )}
       </div>
-
-      {/* Steps indicator */}
-      <div className="flex items-center gap-2 mb-8">
-        {visualSteps.map((s, i) => {
-          const active = visualStep === s;
-          const done =
-            (visualStep === "review" && i === 0) ||
-            (visualStep === "result" && i < 2);
-          return (
-            <div key={s} className="flex items-center gap-2">
-              <div className={`flex items-center gap-2 text-sm font-medium px-3 py-1.5 rounded-full transition-colors ${
-                active ? "bg-gray-900 text-white" :
-                done ? "bg-green-100 text-green-800" :
-                "bg-gray-100 text-gray-400"
-              }`}>
-                <span>{done ? "✓" : i + 1}</span>
-                <span>{visualLabels[i]}</span>
-              </div>
-              {i < 2 && <div className="w-6 h-px bg-gray-200" />}
-            </div>
-          );
-        })}
-      </div>
-
-      {/* Error banner */}
-      {error && (
-        <div className="mb-6 bg-red-50 border border-red-200 text-red-700 text-sm px-4 py-3 rounded-lg">
-          {error}
-        </div>
-      )}
-
-      {/* Step content */}
-      {step === "upload" && (
-        <UploadZone onUpload={handleUpload} loading={loading} />
-      )}
-      {step === "review" && uploadData && (
-        <MappingReview
-          uploadData={uploadData}
-          onConfirm={handleConfirm}
-          onBack={handleReset}
-          loading={loading}
-        />
-      )}
-      {step === "person-review" && normalizedData?.grupos_personas && (
-        <PersonReview
-          grupos={normalizedData.grupos_personas}
-          onConfirm={handlePersonReview}
-          loading={loading}
-        />
-      )}
-      {step === "result" && normalizedData && (
-        <NormalizedTable data={normalizedData} onReset={handleReset} />
-      )}
-    </main>
+    </div>
   );
 }

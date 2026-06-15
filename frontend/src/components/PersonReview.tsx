@@ -1,6 +1,9 @@
 "use client";
 import { useState } from "react";
 import { PersonGroup } from "@/app/page";
+import Button from "./Button";
+import Icon from "./Icon";
+import Topbar from "./Topbar";
 
 type GroupDecision = {
   approved: boolean;
@@ -37,55 +40,49 @@ export default function PersonReview({ grupos, onConfirm, loading }: Props) {
   const approvedCount = Object.values(decisions).filter((d) => d.approved).length;
 
   return (
-    <div>
+    <>
+      <Topbar title="Revisar personas" />
+      <div className="p-8 max-w-[1100px]">
       {/* Header banner */}
-      <div className="bg-blue-50 border border-blue-200 rounded-xl p-4 mb-6 flex items-start gap-3">
-        <div className="w-8 h-8 bg-blue-600 rounded-lg flex items-center justify-center flex-shrink-0 mt-0.5">
-          <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
-          </svg>
-        </div>
+      <div className="flex items-start gap-3 bg-accent-soft rounded p-[13px_16px] mb-5">
+        <Icon name="users" className="w-[18px] h-[18px] text-accent-text flex-shrink-0 mt-0.5" />
         <div>
-          <p className="text-sm font-medium text-blue-900">
+          <p className="text-[13px] font-semibold text-accent-text">
             Se detectaron {grupos.length} posible{grupos.length > 1 ? "s" : ""} duplicado{grupos.length > 1 ? "s" : ""} en columnas de personas
           </p>
-          <p className="text-xs text-blue-700 mt-0.5">
+          <p className="text-xs text-accent-text opacity-80 mt-0.5">
             Confirma cuáles son la misma persona. Solo se unificarán los grupos que apruebes.
           </p>
         </div>
       </div>
 
       {/* Groups */}
-      <div className="space-y-4 mb-6">
+      <div className="space-y-3 mb-6">
         {grupos.map((group, i) => {
           const dec = decisions[i];
           const isApproved = dec?.approved;
           return (
             <div
               key={i}
-              className={`border rounded-xl p-4 transition-colors ${
-                isApproved
-                  ? "border-blue-200 bg-blue-50/30"
-                  : "border-gray-200 bg-gray-50/50 opacity-60"
+              className={`border rounded-lg p-4 transition-colors ${
+                isApproved ? "border-accent-soft bg-accent-soft/40" : "border-border bg-surface-2 opacity-60"
               }`}
             >
               {/* Column label */}
               <div className="flex items-center gap-2 mb-3">
-                <span className="text-xs font-medium text-gray-500 uppercase tracking-wide">Columna</span>
-                <span className="font-mono text-xs bg-gray-200 text-gray-700 px-2 py-0.5 rounded">
+                <span className="text-[11px] font-medium uppercase tracking-wider text-text-3">Columna</span>
+                <span className="font-mono text-[11px] bg-surface-2 px-2 py-0.5 rounded-[5px]">
                   {group.column_name}
                 </span>
-                <span className={`text-xs px-1.5 py-0.5 rounded border ${
-                  group.confianza === "alta"
-                    ? "bg-green-50 text-green-700 border-green-200"
-                    : "bg-yellow-50 text-yellow-700 border-yellow-200"
+                <span className={`text-[11px] font-medium px-[9px] py-[3px] rounded-full ${
+                  group.confianza === "alta" ? "bg-accent-soft text-accent-text" : "bg-warn-bg text-warn-text"
                 }`}>
                   {group.confianza}
                 </span>
               </div>
 
               {/* Question */}
-              <p className="text-sm text-gray-700 mb-2">
+              <p className="text-sm text-text mb-2">
                 ¿Estas entradas se refieren a la misma persona?
               </p>
 
@@ -94,7 +91,7 @@ export default function PersonReview({ grupos, onConfirm, loading }: Props) {
                 {group.valores.map((v) => (
                   <span
                     key={v}
-                    className="font-mono text-sm bg-white border border-gray-200 text-gray-700 px-2.5 py-1 rounded-lg"
+                    className="font-mono text-sm bg-surface border border-border px-2.5 py-1 rounded-[8px]"
                   >
                     {v}
                   </span>
@@ -104,17 +101,17 @@ export default function PersonReview({ grupos, onConfirm, loading }: Props) {
               {/* Canonical selector — only visible when approved */}
               {isApproved && (
                 <div className="flex items-center gap-2 mb-3">
-                  <span className="text-xs text-gray-500">Nombre final:</span>
+                  <span className="text-xs text-text-2">Nombre final:</span>
                   <select
                     value={dec.nombre_canonico}
                     onChange={(e) => setCanonico(i, e.target.value)}
-                    className="text-sm border border-gray-300 rounded-lg px-2.5 py-1.5 bg-white focus:outline-none focus:border-blue-400 font-mono"
+                    className="text-sm font-mono border border-border rounded-[6px] px-2.5 py-1.5 bg-surface text-text focus:outline-none focus:border-accent"
                   >
                     {group.valores.map((v) => (
                       <option key={v} value={v}>{v}</option>
                     ))}
                   </select>
-                  <span className="text-xs text-gray-400">
+                  <span className="text-xs text-text-3">
                     (solo valores originales — sin inventar)
                   </span>
                 </div>
@@ -124,28 +121,24 @@ export default function PersonReview({ grupos, onConfirm, loading }: Props) {
               <div className="flex gap-2">
                 <button
                   onClick={() => setApproved(i, true)}
-                  className={`flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-lg border transition-colors ${
+                  className={`flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-[8px] border transition-colors ${
                     isApproved
-                      ? "bg-blue-600 text-white border-blue-600"
-                      : "bg-white text-gray-600 border-gray-300 hover:border-blue-400 hover:text-blue-600"
+                      ? "bg-accent text-white border-accent"
+                      : "bg-surface text-text-2 border-border-strong hover:border-accent hover:text-accent-text"
                   }`}
                 >
-                  <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M5 13l4 4L19 7" />
-                  </svg>
+                  <Icon name="check" className="w-3 h-3" strokeWidth={2.5} />
                   Sí, unificar
                 </button>
                 <button
                   onClick={() => setApproved(i, false)}
-                  className={`flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-lg border transition-colors ${
+                  className={`flex items-center gap-1.5 text-xs font-medium px-3 py-1.5 rounded-[8px] border transition-colors ${
                     !isApproved
-                      ? "bg-gray-700 text-white border-gray-700"
-                      : "bg-white text-gray-600 border-gray-300 hover:border-gray-500 hover:text-gray-700"
+                      ? "bg-text text-bg border-text"
+                      : "bg-surface text-text-2 border-border-strong hover:border-text-2 hover:text-text"
                   }`}
                 >
-                  <svg className="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M6 18L18 6M6 6l12 12" />
-                  </svg>
+                  <Icon name="x" className="w-3 h-3" strokeWidth={2.5} />
                   No, son personas distintas
                 </button>
               </div>
@@ -156,32 +149,23 @@ export default function PersonReview({ grupos, onConfirm, loading }: Props) {
 
       {/* Footer actions */}
       <div className="flex items-center justify-between">
-        <button
-          onClick={() => onConfirm([])}
-          disabled={loading}
-          className="text-sm text-gray-400 hover:text-gray-600 px-4 py-2 rounded-lg hover:bg-gray-100 transition-colors"
-        >
+        <Button variant="ghost" onClick={() => onConfirm([])} disabled={loading}>
           Omitir todo
-        </button>
-        <button
-          onClick={handleConfirm}
-          disabled={loading}
-          className="bg-gray-900 text-white text-sm font-medium px-6 py-2.5 rounded-lg hover:bg-gray-700 disabled:opacity-50 transition-colors flex items-center gap-2"
-        >
+        </Button>
+        <Button variant="primary" onClick={handleConfirm} disabled={loading}>
           {loading ? (
             <>
-              <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+              <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
               Aplicando...
             </>
+          ) : approvedCount > 0 ? (
+            `Aplicar ${approvedCount} unificación${approvedCount > 1 ? "es" : ""} →`
           ) : (
-            <>
-              {approvedCount > 0
-                ? `Aplicar ${approvedCount} unificación${approvedCount > 1 ? "es" : ""} →`
-                : "Continuar sin cambios →"}
-            </>
+            "Continuar sin cambios →"
           )}
-        </button>
+        </Button>
       </div>
-    </div>
+      </div>
+    </>
   );
 }

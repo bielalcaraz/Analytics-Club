@@ -1,9 +1,13 @@
 "use client";
 import { useState } from "react";
 import { UploadResponse, MappingResult, ColumnMapping } from "@/app/page";
+import Button from "./Button";
+import Icon from "./Icon";
+import Topbar from "./Topbar";
 
 type Props = {
   uploadData: UploadResponse;
+  fileName?: string;
   onConfirm: (mapping: MappingResult) => void;
   onBack: () => void;
   loading: boolean;
@@ -12,18 +16,18 @@ type Props = {
 const TIPOS = ["string", "float", "integer", "date", "boolean"];
 
 const confianzaStyle = {
-  alta: "bg-green-50 text-green-700 border-green-200",
-  media: "bg-yellow-50 text-yellow-700 border-yellow-200",
-  baja: "bg-red-50 text-red-700 border-red-200",
+  alta: "bg-accent-soft text-accent-text",
+  media: "bg-warn-bg text-warn-text",
+  baja: "bg-danger-bg text-danger-text",
 };
 
 const confianzaLabel = {
   alta: "Alta",
-  media: "Media — revisa",
-  baja: "Baja — verifica",
+  media: "Media — revisar",
+  baja: "Baja — verificar",
 };
 
-export default function MappingReview({ uploadData, onConfirm, onBack, loading }: Props) {
+export default function MappingReview({ uploadData, fileName, onConfirm, onBack, loading }: Props) {
   const [columnas, setColumnas] = useState<ColumnMapping[]>(
     uploadData.mapping.columnas
   );
@@ -39,21 +43,20 @@ export default function MappingReview({ uploadData, onConfirm, onBack, loading }
   const alertas = columnas.filter((c) => c.confianza !== "alta").length;
 
   return (
-    <div>
-      {/* Info banner */}
-      <div className="bg-gray-50 border border-gray-200 rounded-xl p-4 mb-6 flex items-start gap-3">
-        <div className="w-8 h-8 bg-gray-900 rounded-lg flex items-center justify-center flex-shrink-0 mt-0.5">
-          <svg className="w-4 h-4 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z" />
-          </svg>
-        </div>
-        <div className="flex-1">
-          <p className="text-sm font-medium text-gray-900">
-            Claude detectó <strong>{columnas.length} columnas</strong> en {uploadData.total_rows.toLocaleString()} filas
-            {" · "}schema: <span className="font-mono text-xs bg-gray-200 px-1.5 py-0.5 rounded">{uploadData.mapping.schema_detectado}</span>
-          </p>
+    <>
+      <Topbar title="Revisar mapeo" subtitle={fileName} />
+      <div className="p-8 max-w-[1100px]">
+      {/* AI note */}
+      <div className="flex items-start gap-3 bg-accent-soft rounded p-[13px_16px] mb-5">
+        <Icon name="sparkle" className="w-[18px] h-[18px] text-accent-text flex-shrink-0 mt-0.5" />
+        <div className="text-[13px] text-accent-text">
+          <strong className="font-semibold">La IA detectó {columnas.length} columnas</strong> en{" "}
+          {uploadData.total_rows.toLocaleString()} filas · schema:{" "}
+          <span className="font-mono text-xs bg-surface px-1.5 py-0.5 rounded-[5px]">
+            {uploadData.mapping.schema_detectado}
+          </span>
           {alertas > 0 && (
-            <p className="text-sm text-yellow-700 mt-1">
+            <p className="mt-1">
               {alertas} columna{alertas > 1 ? "s" : ""} con confianza media o baja — revísalas antes de continuar
             </p>
           )}
@@ -61,55 +64,50 @@ export default function MappingReview({ uploadData, onConfirm, onBack, loading }
       </div>
 
       {/* Mapping table */}
-      <div className="bg-white border border-gray-200 rounded-xl overflow-hidden mb-6">
-        <table className="w-full text-sm">
+      <div className="bg-surface border border-border rounded-lg overflow-hidden mb-5">
+        <table className="w-full">
           <thead>
-            <tr className="border-b border-gray-100 bg-gray-50">
-              <th className="text-left px-4 py-3 text-xs font-medium text-gray-500 uppercase tracking-wide">Columna original</th>
-              <th className="text-left px-4 py-3 text-xs font-medium text-gray-500 uppercase tracking-wide">Nombre destino</th>
-              <th className="text-left px-4 py-3 text-xs font-medium text-gray-500 uppercase tracking-wide">Tipo</th>
-              <th className="text-left px-4 py-3 text-xs font-medium text-gray-500 uppercase tracking-wide">Confianza</th>
+            <tr>
+              <th className="text-left text-[11px] font-medium uppercase tracking-wider text-text-3 px-4 py-[11px] border-b border-border bg-surface-2">Columna original</th>
+              <th className="text-left text-[11px] font-medium uppercase tracking-wider text-text-3 px-4 py-[11px] border-b border-border bg-surface-2">Nombre destino</th>
+              <th className="text-left text-[11px] font-medium uppercase tracking-wider text-text-3 px-4 py-[11px] border-b border-border bg-surface-2">Tipo</th>
+              <th className="text-left text-[11px] font-medium uppercase tracking-wider text-text-3 px-4 py-[11px] border-b border-border bg-surface-2">Confianza</th>
             </tr>
           </thead>
           <tbody>
             {columnas.map((col, i) => (
-              <tr
-                key={i}
-                className={`border-b border-gray-50 last:border-0 ${
-                  col.confianza !== "alta" ? "bg-yellow-50/30" : ""
-                }`}
-              >
-                <td className="px-4 py-3">
-                  <span className="font-mono text-xs bg-gray-100 text-gray-700 px-2 py-1 rounded">
+              <tr key={i} className={col.confianza !== "alta" ? "bg-warn-bg" : ""}>
+                <td className="px-4 py-[11px] border-b border-border last:border-0">
+                  <span className="font-mono text-[11px] bg-surface-2 px-2 py-[3px] rounded-[5px]">
                     {col.origen}
                   </span>
                 </td>
-                <td className="px-4 py-3">
+                <td className="px-4 py-[11px] border-b border-border">
                   <input
                     type="text"
                     value={col.destino}
                     onChange={(e) => updateCol(i, "destino", e.target.value)}
-                    className="w-full font-mono text-xs border border-gray-200 rounded px-2 py-1.5 focus:outline-none focus:border-gray-400 bg-white"
+                    className="w-full font-mono text-xs border border-border rounded-[6px] px-2 py-[6px] bg-surface text-text focus:outline-none focus:border-accent"
                   />
                 </td>
-                <td className="px-4 py-3">
+                <td className="px-4 py-[11px] border-b border-border">
                   <select
                     value={col.tipo}
                     onChange={(e) => updateCol(i, "tipo", e.target.value)}
-                    className="text-xs border border-gray-200 rounded px-2 py-1.5 focus:outline-none focus:border-gray-400 bg-white"
+                    className="font-mono text-xs border border-border rounded-[6px] px-2 py-[6px] bg-surface text-text focus:outline-none focus:border-accent"
                   >
                     {TIPOS.map((t) => (
                       <option key={t} value={t}>{t}</option>
                     ))}
                   </select>
                 </td>
-                <td className="px-4 py-3">
+                <td className="px-4 py-[11px] border-b border-border">
                   <div>
-                    <span className={`text-xs px-2 py-1 rounded border ${confianzaStyle[col.confianza]}`}>
+                    <span className={`text-[11px] font-medium px-[9px] py-[3px] rounded-full ${confianzaStyle[col.confianza]}`}>
                       {confianzaLabel[col.confianza]}
                     </span>
                     {col.nota && (
-                      <p className="text-xs text-gray-400 mt-1">{col.nota}</p>
+                      <p className="text-xs text-text-3 mt-1">{col.nota}</p>
                     )}
                   </div>
                 </td>
@@ -121,28 +119,21 @@ export default function MappingReview({ uploadData, onConfirm, onBack, loading }
 
       {/* Actions */}
       <div className="flex items-center justify-between">
-        <button
-          onClick={onBack}
-          disabled={loading}
-          className="text-sm text-gray-500 hover:text-gray-700 px-4 py-2 rounded-lg hover:bg-gray-100 transition-colors"
-        >
+        <Button variant="ghost" onClick={onBack} disabled={loading}>
           ← Volver
-        </button>
-        <button
-          onClick={handleConfirm}
-          disabled={loading}
-          className="bg-gray-900 text-white text-sm font-medium px-6 py-2.5 rounded-lg hover:bg-gray-700 disabled:opacity-50 transition-colors flex items-center gap-2"
-        >
+        </Button>
+        <Button variant="primary" onClick={handleConfirm} disabled={loading}>
           {loading ? (
             <>
-              <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+              <div className="w-3.5 h-3.5 border-2 border-white border-t-transparent rounded-full animate-spin" />
               Transformando...
             </>
           ) : (
             "Confirmar y transformar →"
           )}
-        </button>
+        </Button>
       </div>
-    </div>
+      </div>
+    </>
   );
 }

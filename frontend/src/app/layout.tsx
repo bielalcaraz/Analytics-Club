@@ -1,5 +1,7 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import "./globals.css";
+import { ThemeProvider, Theme } from "@/components/ThemeProvider";
 
 export const metadata: Metadata = {
   title: "Dataplant — Analítica industrial",
@@ -7,9 +9,13 @@ export const metadata: Metadata = {
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
+  const theme: Theme = cookies().get("theme")?.value === "dark" ? "dark" : "light";
+
   return (
-    <html lang="es">
-      <body className="bg-gray-50 min-h-screen">{children}</body>
+    <html lang="es" data-theme={theme}>
+      <body className="bg-bg text-text font-sans min-h-screen">
+        <ThemeProvider initialTheme={theme}>{children}</ThemeProvider>
+      </body>
     </html>
   );
 }
